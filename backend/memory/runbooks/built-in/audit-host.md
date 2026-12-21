@@ -1,5 +1,5 @@
-# Analyze a host
-What the host is, how healthy it is, what it exposes and what should be closed. Reads only, changes nothing.
+# Audit a host
+Security and health: what the host is, what it exposes, what is broken and what should be closed. Reads only, changes nothing.
 
 ## Parameters
 - The host (all hosts of the session when none is named, one after another).

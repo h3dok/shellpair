@@ -48,7 +48,7 @@ function StepIcon({ step, running }: { step: PlanStepView; running: boolean }) {
 }
 
 /**
- * The agent's plan above the composer: the list of its steps, a little narrower than the composer
+ * The agent's plan above the composer: the list of its steps, as wide as the composer
  * and on the page's own background. A plan belongs to a task: when every step is done or skipped
  * it stays for a moment, so the last mark is seen, and goes away (the conversation keeps where it
  * stood, on the "Updated the plan" rows). One that was finished before the tab was opened is not
@@ -81,7 +81,7 @@ export function PlanStrip({
     // grid row, so the composer below moves smoothly instead of jumping.
     <div
       className={cn(
-        "mx-10 grid transition-[grid-template-rows,opacity] duration-300 ease-out starting:grid-rows-[0fr] starting:opacity-0",
+        "grid transition-[grid-template-rows,opacity] duration-300 ease-out starting:grid-rows-[0fr] starting:opacity-0",
         phase === "leaving" ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100",
       )}
     >

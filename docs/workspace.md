@@ -142,7 +142,7 @@ Details moved out of `AGENTS.md` (read when working in this area).
   one terminal of the tab goes to every terminal of it, the extra ones and other hosts included.
   It is done in the browser: `TerminalView` keeps the mounted terminals of each tab in `mounted`
   and `onData` calls each one's `type`. While it is on, every terminal shows a red "Typing in all
-  terminals" badge. The agent's commands are not affected.
+  terminals" badge in its tile header (only the icon in a narrow tile). The agent's commands are not affected.
 - **Snippets** (`snippets/snippets-pane.tsx`, `lib/snippets.ts`): the operator's ready commands
   and scripts, for work without the agent. They are notes under `snippets/` (made by
   `Store.ensure`, edited under Notes → Snippets in the sidebar; the agent sees them like any

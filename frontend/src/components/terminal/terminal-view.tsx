@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import "@xterm/xterm/css/xterm.css";
 
-import { ChevronDown, ChevronUp, Keyboard, X } from "lucide-react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import {
@@ -79,10 +79,6 @@ export function TerminalView({ tabId, terminalId, title, autoFocus = true }: Pro
   const searchRef = useRef<import("@xterm/addon-search").SearchAddon | null>(null);
   const fitRef = useRef<import("@xterm/addon-fit").FitAddon | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
-  // What is typed here goes to every terminal of the tab (the switch in the session bar).
-  const typingInAll = useWorkspace(
-    (s) => !!s.broadcast[tabId] && (s.tabs.find((t) => t.id === tabId)?.terminals.length ?? 0) > 1,
-  );
   // The agent is typing a command into this very terminal: the operator sees it and may interrupt.
   const [agentCommand, setAgentCommand] = useState<string | null>(null);
   // Selecting text with the mouse copies it; the notice says so for a moment.
@@ -356,15 +352,6 @@ export function TerminalView({ tabId, terminalId, title, autoFocus = true }: Pro
               searchRef.current?.clearDecorations();
             }}
           />
-        )}
-        {typingInAll && (
-          <Badge
-            variant="destructive"
-            role="status"
-            title="What you type here goes to every terminal of this tab. Turn it off in the tab's menu."
-          >
-            <Keyboard /> Typing in all terminals
-          </Badge>
         )}
         {agentCommand !== null && (
           <Badge

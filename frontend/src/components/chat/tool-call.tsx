@@ -710,7 +710,7 @@ export function ToolConfirm({
     <div
       role="group"
       aria-label="Approval needed"
-      className="mx-10 flex shrink-0 flex-col gap-3 rounded-lg border p-3 text-sm"
+      className="flex shrink-0 flex-col gap-3 rounded-lg border p-3 text-sm"
     >
       <div className="flex items-start gap-2">
         <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -800,7 +800,7 @@ export function ToolQuestion({ part, onAnswer }: { part: ToolPart; onAnswer: (te
       <div
         role="group"
         aria-label="Question from the agent"
-        className="mx-10 flex shrink-0 flex-col gap-3 rounded-lg border p-3 text-sm"
+        className="flex shrink-0 flex-col gap-3 rounded-lg border p-3 text-sm"
       >
         <div className="flex items-start gap-2">
           <MessageCircleQuestionIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -873,7 +873,7 @@ export function ToolQuestion({ part, onAnswer }: { part: ToolPart; onAnswer: (te
   return (
     <form
       aria-label="Questions from the agent"
-      className="mx-10 flex shrink-0 flex-col gap-3 rounded-lg border p-3 text-sm"
+      className="flex shrink-0 flex-col gap-3 rounded-lg border p-3 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
         if (last) send();

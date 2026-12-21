@@ -4,7 +4,7 @@ import {
   draggable,
   dropTargetForElements,
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import { Bot, BotOff, FolderTree, Plus, Search, Terminal, X } from "lucide-react";
+import { Bot, BotOff, FolderTree, Keyboard, Plus, Search, Terminal, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { NoteView } from "@/components/notes/note-editor";
@@ -12,6 +12,7 @@ import { NOTE_DRAG } from "@/components/notes/notes-panel";
 import { FileTab } from "@/components/sftp/file-tab";
 import { SnippetsPane } from "@/components/snippets/snippets-pane";
 import { TerminalView, openTerminalSearch } from "@/components/terminal/terminal-view";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -782,6 +783,8 @@ function Tile({
 }) {
   const headerRef = useRef<HTMLDivElement>(null);
   const active = terminalId === tab.activeTerminal;
+  // What is typed here goes to every terminal of the tab (the switch in the session bar).
+  const typingInAll = useWorkspace((s) => !!s.broadcast[tab.id]) && tab.terminals.length > 1;
 
   // A tile is moved by its header.
   useEffect(() => {
@@ -813,6 +816,18 @@ function Tile({
         >
           <Terminal className="shrink-0" />
           <span className="truncate">{name}</span>
+          {typingInAll && (
+            // In a narrow tile the badge gives way before the name does, down to its icon.
+            <Badge
+              variant="destructive"
+              role="status"
+              title="What you type here goes to every terminal of this tab. Turn it off in the session bar."
+              className="ml-auto min-w-7 shrink-[999] justify-start"
+            >
+              <Keyboard />
+              <span className="truncate">Typing in all terminals</span>
+            </Badge>
+          )}
           <span className="ml-auto" />
           {hideToggle}
           <Button

@@ -106,11 +106,11 @@ async def test_the_model_gets_the_runbook_and_the_chat_keeps_what_was_typed():
     client = AsyncClient()
     await client.aforce_login(user)
     with agent.override(model=FunctionModel(stream_function=reply)):
-        await post_chat(client, submit("rb1", "/analyze-host web-01"))
-    assert '<runbook name="analyze-host">' in seen[0] and "Reads only" in seen[0]
+        await post_chat(client, submit("rb1", "/audit-host web-01"))
+    assert '<runbook name="audit-host">' in seen[0] and "Reads only" in seen[0]
     session = await AgentSession.objects.aget(pk="rb1")
     shown = session.ui_messages[0]["parts"][0]["text"]
-    assert shown == "/analyze-host web-01"
+    assert shown == "/audit-host web-01"
 
 
 def test_the_menu_endpoint(mine, acme):
