@@ -2,9 +2,9 @@
 Two fixes of the history, applied before each request to the model (`runs.py` adds them as history
 processors; the stored conversation is not changed).
 
-`drop_repeated_tool_returns`: a run that ends on an output tool (`suggest_replies` with no text
-before it) stores the answer to that call as its last message, and the next run copies it into its
-own first request, so the conversation holds it twice. The API refuses a call with two results.
+`drop_repeated_tool_returns`: a run that ended on an output tool (`suggest_replies`, which older
+conversations have) stored the answer to that call as its last message, and the next run copied it
+into its own first request, so the conversation holds it twice. The API refuses a call with two results.
 
 `shorten_old_results`: old tool results are shortened before each request to the model: a long command output from an
 earlier turn would otherwise be sent with every later request, for as long as the conversation

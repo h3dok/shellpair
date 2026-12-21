@@ -6,9 +6,7 @@ from pydantic_ai import (
     DeferredToolRequests,
     ModelRetry,
     RunContext,
-    ToolOutput,
 )
-from pydantic_ai.messages import ModelResponse, TextPart
 from pydantic_ai.models.anthropic import AnthropicModelSettings
 
 from . import files_tools, memory, net_tools, plan, tooling, web
@@ -17,22 +15,10 @@ from .tooling import AgentDeps
 # Claude Sonnet 5.5 always thinks (adaptive); effort stays at the model default (`high`). Its
 # thinking `display` defaults to "omitted" (blocks arrive with empty text), so ask for summaries:
 # they stream to the chat as reasoning parts. Other providers ignore the `anthropic_*` keys.
+# The models of `catalog.writes_notes` get "updates" instead, per run.
 agent = Agent(
     deps_type=AgentDeps,
-    # `suggest_replies` is an output tool: calling it after the text of an answer ends the run in
-    # the same request. An ordinary tool would cost one more request just to hear "done".
-    output_type=[
-        str,
-        DeferredToolRequests,
-        ToolOutput(
-            tooling.ReplySuggestions,
-            name="suggest_replies",
-            description=(
-                "Offer the operator replies they can send with one click, shown under your answer. "
-                "Call it last, alone, after the text of your answer: it ends your turn."
-            ),
-        ),
-    ],
+    output_type=[str, DeferredToolRequests],
     name="shellpair",
     # One retry (the default) kills the whole run on the second refused call of a tool: a patch whose
     # text does not match twice in a row is routine. Refusals carry a hint; three tries before the
@@ -57,23 +43,6 @@ agent = Agent(
         anthropic_web_tools_allowed_callers=["direct"],
     ),
 )
-
-
-@agent.output_validator
-async def _replies_follow_an_answer(ctx: RunContext[AgentDeps], output):
-    """`suggest_replies` ends the turn: it may not stand in for the answer (the operator would
-    see only the buttons, the thinking is hidden)."""
-    if isinstance(output, tooling.ReplySuggestions):
-        last = ctx.messages[-1] if ctx.messages else None
-        has_text = isinstance(last, ModelResponse) and any(
-            isinstance(p, TextPart) and p.content.strip() for p in last.parts
-        )
-        if not has_text:
-            raise ModelRetry(
-                "The operator sees only the text of your answer, not your thinking. Write the "
-                "answer, then call suggest_replies in the same response."
-            )
-    return output
 
 
 @agent.instructions

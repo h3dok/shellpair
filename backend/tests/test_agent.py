@@ -225,96 +225,43 @@ async def test_what_is_open_in_the_tab_reaches_the_prompt():
     assert await tooling.tab_instructions(tooling.AgentDeps()) == ""
 
 
-async def test_suggest_replies_ends_the_answer_in_one_request():
-    user = await make_user()
-    await make_session(user, session_id="chat-sr")
-    client = AsyncClient()
-    await client.aforce_login(user)
-    requests = []
+async def test_notes_before_a_tool_call_reach_the_operator_as_text():
+    """Newer Claude models return the text before a tool call as thinking (`catalog.writes_notes`)."""
+    from pydantic_ai.messages import ModelResponse, ThinkingPart, ToolCallPart
+    from pydantic_ai.ui.vercel_ai.response_types import (
+        ReasoningDeltaChunk,
+        ReasoningEndChunk,
+        ReasoningStartChunk,
+    )
 
-    async def stream_fn(messages: list[ModelMessage], info: AgentInfo):
-        requests.append(len(messages))
-        if len(requests) > 1:
-            yield "Cleaned."
-            return
-        yield "The disk is 91% full."
-        args = {"replies": [" Find what fills the disk ", "Clean the apt cache"]}
-        yield {1: DeltaToolCall(name="suggest_replies", json_args=json.dumps(args), tool_call_id="s1")}
+    from apps.agent import runs
 
-    with agent.override(model=FunctionModel(stream_function=stream_fn)):
-        stream = await post_chat(client, submit("chat-sr", "How is the disk?"))
-        # What the model said is untouched, and nothing asked it again for the tool's result.
-        assert "The disk is 91% full." in stream and '"toolName":"suggest_replies"' in stream
-        assert len(requests) == 1
-        session = await AgentSession.objects.aget(pk="chat-sr")
-        assert session.run_state == "idle" and session.usage["requests"] == 1
-        part = next(p for p in session.ui_messages[-1]["parts"] if p["type"] == "tool-suggest_replies")
-        # As the model sent them: the chat trims and filters them itself.
-        assert [r.strip() for r in part["input"]["replies"]] == [
-            "Find what fills the disk",
-            "Clean the apt cache",
-        ]
+    async def stream():
+        yield ReasoningStartChunk(id="thinking")
+        yield ReasoningEndChunk(id="thinking")
+        yield ReasoningStartChunk(id="note")
+        yield ReasoningDeltaChunk(id="note", delta="Out of memory.")
+        yield ReasoningEndChunk(id="note")
 
-        # The next message continues a conversation that has the call in it.
-        second = {
-            "trigger": "submit-message",
-            "id": "chat-sr",
-            "messages": [
-                {"id": "u2", "role": "user", "parts": [{"type": "text", "text": "Clean the apt cache"}]}
-            ],
-        }
-        assert "Cleaned." in await post_chat(client, second)
+    events = [(e.type, e.id) async for e in runs._stream_notes_as_text(stream())]
+    assert events == [("text-start", "note"), ("text-delta", "note"), ("text-end", "note")]
+
+    def shown(model):
+        parts = [ThinkingPart(""), ThinkingPart("Out of memory."), ToolCallPart("ask_user", {}, "q")]
+        [message] = runs.ui_messages([ModelResponse(parts=parts, model_name=model)])
+        return [p["text"].strip() for p in message["parts"] if p["type"] == "text"]
+
+    assert shown("claude-sonnet-5-5") == ["Out of memory."]
+    assert shown("claude-sonnet-4-6") == []
 
 
-async def test_suggest_replies_refuses_too_many_or_empty_replies():
-    user = await make_user()
-    await make_session(user, session_id="chat-sx")
-    client = AsyncClient()
-    await client.aforce_login(user)
-    calls = iter([["a", "b", "c", "d", "e"], ["  "], ["Fine"]])
-    ids = iter(range(10))
+def test_only_models_that_write_notes_are_asked_for_them():
+    from apps.agent import catalog
 
-    async def stream_fn(messages: list[ModelMessage], info: AgentInfo):
-        args = {"replies": next(calls)}
-        call_id = f"s{next(ids)}"  # every call of a model has an id of its own
-        yield "Here is the answer."
-        yield {1: DeltaToolCall(name="suggest_replies", json_args=json.dumps(args), tool_call_id=call_id)}
-
-    with agent.override(model=FunctionModel(stream_function=stream_fn)):
-        await post_chat(client, submit("chat-sx", "hi"))
-
-    session = await AgentSession.objects.aget(pk="chat-sx")
-    parts = [p for p in session.ui_messages[-1]["parts"] if p["type"] == "tool-suggest_replies"]
-    # The two refused calls were retried; the one that passed is the last part and ended the answer.
-    assert len(parts) == 3 and session.ui_messages[-1]["parts"][-1] == parts[-1]
-    assert parts[-1]["input"]["replies"] == ["Fine"]
-
-
-async def test_suggest_replies_cannot_stand_in_for_the_answer():
-    user = await make_user()
-    await make_session(user, session_id="chat-st")
-    client = AsyncClient()
-    await client.aforce_login(user)
-    requests = []
-
-    async def stream_fn(messages: list[ModelMessage], info: AgentInfo):
-        requests.append(1)
-        if len(requests) == 1:  # the answer went into the thinking, and only the buttons were sent
-            args = {"replies": ["Yes, replace it", "No"]}
-            yield {0: DeltaToolCall(name="suggest_replies", json_args=json.dumps(args), tool_call_id="a")}
-            return
-        yield "The 20 s pause comes from the script, not from your snippet. Replace it?"
-        args = {"replies": ["Yes, replace it", "No"]}
-        yield {1: DeltaToolCall(name="suggest_replies", json_args=json.dumps(args), tool_call_id="b")}
-
-    with agent.override(model=FunctionModel(stream_function=stream_fn)):
-        stream = await post_chat(client, submit("chat-st", "Can the pause go?"))
-
-    assert len(requests) == 2 and "The 20 s pause comes from the script" in stream
-    session = await AgentSession.objects.aget(pk="chat-st")
-    parts = session.ui_messages[-1]["parts"]
-    assert any(p["type"] == "text" and "20 s pause" in p["text"] for p in parts)
-    assert parts[-1]["type"] == "tool-suggest_replies"
+    settings = catalog.model_settings_for("anthropic:claude-opus-5-5", "low")
+    assert settings["anthropic_thinking"]["display"] == "updates" and settings["anthropic_effort"] == "low"
+    assert catalog.model_settings_for("anthropic:claude-opus-4-8", None) is None
+    assert catalog.model_settings_for("openai:gpt-5", None) is None
 
 
 def test_the_result_of_a_call_is_sent_to_the_model_once():

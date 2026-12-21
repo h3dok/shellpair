@@ -252,11 +252,28 @@ def remember_choice(model: str, effort: str) -> None:
         AgentSettings.objects.create(model=model, effort=effort)
 
 
+# The API returns what these models write before a tool call as a `thinking` block, not as text.
+# With `display: "updates"` such a block has the note's text and the reasoning itself stays empty,
+# so every thinking block with text is something the agent says to the operator (`runs.py`).
+_NOTES_IN_THINKING = ("claude-fable-5", "claude-mythos-5", "claude-opus-5-5", "claude-sonnet-5-5")
+
+
+def writes_notes(model: str | None) -> bool:
+    """Whether the thinking of this model, as we ask for it, is its notes to the operator."""
+    return (model or "").split(":")[-1].startswith(_NOTES_IN_THINKING)
+
+
 def model_settings_for(model_string: str, effort: str | None) -> ModelSettings | None:
-    """Per-run model settings for the chosen effort (None = the model's own default)."""
+    """Per-run model settings for the model and the chosen effort (None = its own default)."""
     provider = providers.split(model_string)[0]
-    if not effort or provider == providers.LOCAL:
+    if provider == providers.LOCAL:
         return None
     if provider in (providers.OPENAI, providers.CHATGPT):
-        return OpenAIResponsesModelSettings(openai_reasoning_effort=effort)
-    return AnthropicModelSettings(anthropic_effort=effort)
+        return OpenAIResponsesModelSettings(openai_reasoning_effort=effort) if effort else None
+    settings = AnthropicModelSettings()
+    if effort:
+        settings["anthropic_effort"] = effort
+    if writes_notes(model_string):
+        settings["anthropic_thinking"] = {"type": "adaptive", "display": "updates"}
+        settings["anthropic_betas"] = ["thinking-display-updates-2026-08-18"]
+    return settings or None

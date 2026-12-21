@@ -9,12 +9,11 @@ import json
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Annotated
 
 from asgiref.sync import sync_to_async
 from django.db import transaction
 from django.utils import timezone
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field
 
 from apps.inventory import probe
 from apps.inventory.models import Group, Host, Node
@@ -136,30 +135,6 @@ class Question(BaseModel):
         description=(
             "True lets the operator select several options instead of one. "
             "Use when the choices are not mutually exclusive."
-        ),
-    )
-
-
-REPLY_MAX = 80  # characters of one suggested reply
-MAX_REPLIES = 3
-Reply = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=REPLY_MAX)]
-
-
-class ReplySuggestions(BaseModel):
-    """
-    The agent's last word of an answer: replies the operator may send with one click. An output
-    tool of the agent (`agent.py`), so calling it ends the run at once, with no further request to
-    the model; the chat shows them above the composer (`SessionChat`), and a click sends the text
-    as the operator's next message.
-    """
-
-    replies: list[Reply] = Field(
-        min_length=1,
-        max_length=MAX_REPLIES,
-        description=(
-            f"Usually 2 replies, at most {MAX_REPLIES}, each under {REPLY_MAX} characters, written as the operator "
-            "would write them, in their language: a request you can carry out at once, or an "
-            "answer to what you just said. Distinct, the most likely one first."
         ),
     )
 

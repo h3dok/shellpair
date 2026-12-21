@@ -183,21 +183,25 @@ function enqueuedMessages(part: UIMessage["parts"][number]): UIMessage[] {
   return messages.filter((message) => message.role === "user");
 }
 
-/** The agent's closing call (backend `tooling.ReplySuggestions`): replies to send with a click. */
-const SUGGEST_REPLIES = "suggest_replies";
+/** How the agent ends an answer with replies to send with a click (`memory/instructions.md`). */
+const REPLIES = /<replies>([\s\S]*?)(?:<\/replies>|$)/g;
 const MAX_REPLIES = 3;
 
-/**
- * The replies the agent offers after its answer: only when that call ends the last message, and
- * cleaned up, since the stored call is what the model sent (a refused attempt looks the same).
- */
+/** A text of the agent without its replies, nor the start of the tag while it streams in. */
+function withoutReplies(text: string): string {
+  const shown = text.replace(REPLIES, "");
+  const tail = shown.slice(shown.lastIndexOf("<"));
+  return tail.startsWith("<") && "<replies>".startsWith(tail) ? shown.slice(0, -tail.length) : shown;
+}
+
+/** The replies the agent offers: only when they end the last message. */
 function suggestedReplies(message: UIMessage | undefined): string[] {
   const part = message?.role === "assistant" ? message.parts.at(-1) : undefined;
-  if (!part || !isToolUIPart(part) || toolName(part) !== SUGGEST_REPLIES) return [];
-  const replies = (part.input as { replies?: unknown } | undefined)?.replies;
-  if (!Array.isArray(replies)) return [];
-  return replies
-    .flatMap((reply) => (typeof reply === "string" && reply.trim() ? [reply.trim()] : []))
+  if (part?.type !== "text") return [];
+  return ([...part.text.matchAll(REPLIES)].at(-1)?.[1] ?? "")
+    .split("\n")
+    .map((reply) => reply.trim())
+    .filter(Boolean)
     .slice(0, MAX_REPLIES);
 }
 
@@ -220,7 +224,8 @@ function toBlocks(message: UIMessage): Block[] {
     }
     if (part.type === "text") {
       // Whitespace-only text (models emit "\n\n" between tool calls) would be an empty gap.
-      if (part.text.trim()) blocks.push({ kind: "text", key: `text-${i}`, text: part.text });
+      const text = message.role === "assistant" ? withoutReplies(part.text) : part.text;
+      if (text.trim()) blocks.push({ kind: "text", key: `text-${i}`, text });
       return;
     }
     // A tool the provider runs (web search) never waits for the operator, whatever a
@@ -232,8 +237,8 @@ function toBlocks(message: UIMessage): Block[] {
     // Thinking is shown only while it happens ("Thinking" with a spinner); once done it is hidden.
     if (part.type === "reasoning" && part.state !== "streaming") return;
     if (part.type !== "reasoning" && !isToolUIPart(part)) return;
-    // The agent's quick replies are shown above the composer (`suggestedReplies`), not here.
-    if (isToolUIPart(part) && toolName(part) === SUGGEST_REPLIES) return;
+    // How older conversations offered replies.
+    if (isToolUIPart(part) && toolName(part) === "suggest_replies") return;
     const last = blocks.at(-1);
     if (last?.kind === "steps") last.steps.push(part);
     else blocks.push({ kind: "steps", key: `steps-${i}`, steps: [part] });
@@ -365,7 +370,7 @@ function AgentTurn({
   hostName: (id: number) => string;
 }) {
   const blocks = toBlocks(message);
-  const reply = messageText(message);
+  const reply = withoutReplies(messageText(message)).trim();
   return (
     <Message>
       <MessageContent className="gap-3">

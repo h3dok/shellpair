@@ -1,4 +1,4 @@
-"""The agent asks Anthropic for summarized adaptive thinking and keeps the reasoning."""
+"""The thinking the agent asks Anthropic for, and how it reaches the chat."""
 
 import json
 
@@ -19,7 +19,7 @@ from .test_agent import make_session, post_chat, submit
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
-def thinking_model(seen: dict) -> AnthropicModel:
+def thinking_model(seen: dict, name: str = "claude-sonnet-5-5") -> AnthropicModel:
     """Anthropic model backed by a canned stream: one thinking block, then text."""
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -27,7 +27,7 @@ def thinking_model(seen: dict) -> AnthropicModel:
         events = [
             ("message_start", {"type": "message_start", "message": {
                 "id": "msg_1", "type": "message", "role": "assistant",
-                "model": "claude-sonnet-5-5", "content": [], "stop_reason": None,
+                "model": name, "content": [], "stop_reason": None,
                 "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}}}),
             ("content_block_start", {"type": "content_block_start", "index": 0,
                 "content_block": {"type": "thinking", "thinking": "", "signature": ""}}),
@@ -52,7 +52,7 @@ def thinking_model(seen: dict) -> AnthropicModel:
     client = AsyncAnthropic(
         api_key="test", http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler))
     )
-    return AnthropicModel("claude-sonnet-5-5", provider=AnthropicProvider(anthropic_client=client))
+    return AnthropicModel(name, provider=AnthropicProvider(anthropic_client=client))
 
 
 async def test_request_asks_for_summarized_adaptive_thinking():
@@ -68,20 +68,25 @@ async def test_request_asks_for_summarized_adaptive_thinking():
     assert [p.content for p in thinking] == ["Check the disk first."]
 
 
-async def test_reasoning_is_streamed_to_the_chat():
+@pytest.mark.parametrize(
+    ("name", "kind"), [("claude-opus-4-8", "reasoning"), ("claude-sonnet-5-5", "text")]
+)
+async def test_thinking_reaches_the_chat_as_reasoning_or_as_a_note(name, kind):
     user = await make_user()
-    await make_session(user, session_id="think-1")
+    session = await make_session(user, session_id="think-1")
+    session.model = name
+    await session.asave()
     client = AsyncClient()
     await client.aforce_login(user)
 
-    with agent.override(model=thinking_model({})):
+    with agent.override(model=thinking_model({}, name)):
         stream = await post_chat(client, submit("think-1", "check the disk"))
 
-    assert '"type":"reasoning-delta"' in stream
+    assert ('"type":"reasoning-delta"' in stream) == (kind == "reasoning")
     assert "Check the disk first." in stream
     session = await AgentSession.objects.aget(pk="think-1")
     parts = [p for m in session.ui_messages for p in m["parts"]]
-    assert any(p["type"] == "reasoning" and p["text"] == "Check the disk first." for p in parts)
+    assert any(p["type"] == kind and p["text"].split("\n\n")[0] == "Check the disk first." for p in parts)
 
 
 async def test_chat_sends_the_sessions_effort_to_anthropic():
@@ -97,7 +102,7 @@ async def test_chat_sends_the_sessions_effort_to_anthropic():
         await post_chat(client, submit("eff-1", "check the disk"))
 
     assert seen["output_config"]["effort"] == "xhigh"
-    assert seen["thinking"]["display"] == "summarized"  # agent-level setting still applies
+    assert seen["thinking"]["display"] == "updates"  # what this model is asked for
 
 
 async def test_pasted_image_reaches_the_model_as_an_image_block():

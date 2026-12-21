@@ -24,7 +24,7 @@ import logging
 import re
 import uuid
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from asgiref.sync import async_to_sync, sync_to_async
 from django.db import transaction
@@ -37,13 +37,24 @@ from pydantic_ai.messages import (
     ModelMessagesTypeAdapter,
     ModelResponse,
     NativeToolReturnPart,
+    TextPart,
+    ThinkingPart,
 )
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter
 
 # The adapter's own ids for everything but the assistant's messages (it restores the id the
 # browser gave a user message). Private: pydantic-ai is pinned to an exact version.
 from pydantic_ai.ui.vercel_ai._adapter import _generate_message_id
-from pydantic_ai.ui.vercel_ai.response_types import ErrorChunk, ToolOutputDeniedChunk
+from pydantic_ai.ui.vercel_ai.response_types import (
+    ErrorChunk,
+    ReasoningDeltaChunk,
+    ReasoningEndChunk,
+    ReasoningStartChunk,
+    TextDeltaChunk,
+    TextEndChunk,
+    TextStartChunk,
+    ToolOutputDeniedChunk,
+)
 from pydantic_ai.usage import UsageLimits
 from pydantic_core import to_jsonable_python
 
@@ -190,6 +201,40 @@ def _message_id(message: ModelMessage, role: str, index: int) -> str:
     return f"a-{message.run_id}" if role == "assistant" else _generate_message_id(message, role, index)
 
 
+def _notes_as_text(message: ModelMessage) -> ModelMessage:
+    """The agent's notes before its tool calls (`catalog.writes_notes`) as the text they are."""
+    if not isinstance(message, ModelResponse) or not catalog.writes_notes(message.model_name):
+        return message
+    return replace(
+        message,
+        parts=[
+            # The dump joins neighbouring texts into one: the blank line keeps them apart.
+            TextPart(p.content.rstrip() + "\n\n") if isinstance(p, ThinkingPart) and p.content.strip() else p
+            for p in message.parts
+        ],
+    )
+
+
+async def _stream_notes_as_text(stream: AsyncIterator) -> AsyncIterator:
+    """`_notes_as_text` for the stream. A block without text is thinking: nothing is sent."""
+    started: set[str] = set()
+    async for event in stream:
+        if isinstance(event, ReasoningStartChunk):
+            continue
+        if isinstance(event, ReasoningDeltaChunk):
+            if not event.delta:
+                continue
+            if event.id not in started:
+                started.add(event.id)
+                yield TextStartChunk(id=event.id)
+            yield TextDeltaChunk(id=event.id, delta=event.delta)
+        elif isinstance(event, ReasoningEndChunk):
+            if event.id in started:
+                yield TextEndChunk(id=event.id)
+        else:
+            yield event
+
+
 def ui_messages(messages: list[ModelMessage]) -> list[dict]:
     """
     Model messages as AI SDK UI messages. The dump has one assistant message per model response,
@@ -197,6 +242,7 @@ def ui_messages(messages: list[ModelMessage]) -> list[dict]:
     backend has the shape and the ids of the one a browser built from the stream.
     """
     out: list[dict] = []
+    messages = [_notes_as_text(m) for m in messages]
     dumped = VercelAIAdapter.dump_messages(
         messages, sdk_version=SDK_VERSION, generate_message_id=_message_id
     )
@@ -471,6 +517,7 @@ async def start(session: AgentSession, body: bytes) -> Run:
         _work(
             run,
             adapter,
+            catalog.writes_notes(model_string),
             dict(
                 model=model, model_settings=catalog.model_settings_for(model_string, effort), deps=deps,
                 run_id=run_id, deferred_tool_results=denied or _answers(adapter),
@@ -501,7 +548,7 @@ def _answers(adapter: VercelAIAdapter) -> DeferredToolResults | None:
     return results
 
 
-async def _work(run: Run, adapter: VercelAIAdapter, kwargs: dict) -> None:
+async def _work(run: Run, adapter: VercelAIAdapter, notes: bool, kwargs: dict) -> None:
     session_id = run.session_id
     # Calls closed by a new message belong to the previous answer, and this run streams a new
     # one: the AI SDK fails on a chunk about a call its message does not have. The browser that
@@ -530,6 +577,8 @@ async def _work(run: Run, adapter: VercelAIAdapter, kwargs: dict) -> None:
         stream = adapter.run_stream(
             cancellation_token=run.token, on_complete=on_complete, on_cancel=on_cancel, **kwargs
         )
+        if notes:
+            stream = _stream_notes_as_text(stream)
         async for event in web.explain_errors(stream):
             if isinstance(event, ErrorChunk):
                 error = event.error_text

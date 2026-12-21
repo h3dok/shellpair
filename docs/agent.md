@@ -106,24 +106,21 @@ Details moved out of `AGENTS.md` (read when working in this area).
   the agent is told to drop them, and the row reads "Skipped the questions". The prompt
   (`memory/instructions.md`) makes it the way to ask, all questions in one call. Test:
   `tests/test_runs.py`.
-- **Suggested replies** (`suggest_replies(replies)`, `tooling.ReplySuggestions`): 1-3 replies (the prompt asks for 2
-  as a rule) of up to 80 characters that the operator sends with a click, shown under the answer. It is an
-  *output tool* of the agent (`ToolOutput` in `agent.py`, next to `str` and `DeferredToolRequests`),
-  not an ordinary tool: called after the text of an answer it ends the run in the same request. An
-  ordinary tool would cost one more request just to hear "done", and the model cannot end its turn
-  empty (the output type does not allow it). It is never meant to share a response with other
-  calls (they would be skipped). Refused (too many, blank) the model is asked again, and so it
-  is when its response has no text: the buttons may not stand in for the answer (the thinking is
-  hidden, so the operator would see a question nobody asked; `_replies_follow_an_answer`, an
-  output validator in `agent.py`). `ui_messages`
-  keep the call as the model sent it, a refused attempt looks the same, so the chat
-  (`suggestedReplies` in `session-chat.tsx`) takes it only as the *last part* of the last message,
-  trims and caps it, shows it as a row of `Suggestion` buttons (`ui/suggestion.tsx`, the shadcn
-  AI Elements block) above the composer while the agent is idle, and leaves it out of the
-  conversation (`toBlocks`). A click sends the text like a typed message, which also removes the
-  row; they come back after a reload while that answer is the last. `memory/instructions.md` tells
-  when to offer them; `ask_user` stays for a decision the agent needs before it goes on. Tests:
-  `tests/test_agent.py`.
+- **Notes before a tool call** (`catalog.writes_notes`): the API returns what the Claude 5.5 and
+  Fable models write before a tool call as a `thinking` block, shortened, not as text. They are
+  asked for `display: "updates"`, where the reasoning stays empty and only such notes have text, and
+  `runs.py` shows them as text, in the stream and in the stored conversation (`_notes_as_text`; the
+  history sent to the model keeps the blocks). So a long text the operator must get whole may not be
+  followed by a tool call in the same response. Test: `tests/test_agent.py`.
+- **Suggested replies**: 1-3 replies the operator sends with a click. The agent ends its answer with a
+  `<replies>` block, one per line (`memory/instructions.md` tells when); not a tool, because the
+  answer before a tool call would be shortened (above). The chat (`withoutReplies`,
+  `suggestedReplies` in `session-chat.tsx`) leaves the block out of the text, also while it streams,
+  and shows the replies of the *last part* of the last message as a row of `Suggestion` buttons
+  (`ui/suggestion.tsx`, the shadcn AI Elements block) above the composer while the agent is idle. A
+  click sends the text like a typed message, which also removes the row; they come back after a
+  reload while that answer is the last. `ask_user` stays for a decision the agent needs before it
+  goes on.
 - **Memory** (`apps/agent/memory.py`): one file, `AGENTS.md` in `SHELLPAIR_WORKSPACE_DIR` (the `workspace/`
   folder, mounted in docker; nothing else is in it and the agent has no file area of its own: its
   files are the operator's notes, `notes_*`). Text only, 64 KiB, writes are atomic, a `revision`
@@ -209,8 +206,8 @@ Details moved out of `AGENTS.md` (read when working in this area).
   `sandbox_read`: the agent edits from them), and the stored conversation is not touched. A result is thus
   shortened once, when its turn is over (the cached prefix changes once, then stays stable).
 - **Repeated tool results** (`drop_repeated_tool_returns` in `history.py`, the other `ProcessHistory`):
-  a run that ends on `suggest_replies` with no text before it stores the answer to that call
-  ("Final result processed.") as its last message, and the next run copies it into its first
+  a run that ended on `suggest_replies`, once an output tool, stored the answer to that call
+  ("Final result processed.") as its last message, and the next run copied it into its first
   request, so the stored conversation holds the result twice and the API refuses it ("each
   tool_use must have a single result"). The history sent to the model keeps the first answer to
   every call id; the stored conversation is not touched. Test: `tests/test_agent.py`.
