@@ -1,0 +1,38 @@
+# HTTPS in front of the interface (Next, port 3000) and the WebSockets (backend, port 8000), both
+# behind the name `backend` (the network namespace of `net`).
+# The certificate: for a domain Caddy gets one from Let's Encrypt (ports 80 and 443 must be open to
+# the internet for that), for an IP address or a local name it makes its own (trusted once its root
+# is installed, see docs/deploy.md).
+# A browser sends no SNI to an IP address, and inside Docker Caddy sees its own container address
+# as the one connected to: without this it has no certificate to answer with (ERR_SSL_PROTOCOL_ERROR).
+{
+	default_sni {$SHELLPAIR_HOST}
+}
+
+# Only these addresses reach ShellPair (SHELLPAIR_ALLOW_FROM in .env). For the rest the connection
+# is closed without an answer: no page, no status, nothing that says ShellPair is here. Inside
+# `route` so that it runs first (Caddy's own order puts `abort` after `redir` and `handle`).
+# Let's Encrypt's checks are answered by Caddy before any of this.
+(allowed_only) {
+	@outside not remote_ip {$SHELLPAIR_ALLOW_FROM}
+	abort @outside
+}
+
+http://{$SHELLPAIR_HOST} {
+	route {
+		import allowed_only
+		redir https://{host}{uri} 308
+	}
+}
+
+{$SHELLPAIR_HOST} {
+	route {
+		import allowed_only
+		handle /ws/* {
+			reverse_proxy backend:8000
+		}
+		handle {
+			reverse_proxy backend:3000
+		}
+	}
+}

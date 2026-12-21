@@ -1,0 +1,1 @@
+show interface status | no-more

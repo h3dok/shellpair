@@ -1,0 +1,126 @@
+# Development stack → http://localhost:3000. Source dirs are mounted, backend (uvicorn --reload)
+# and frontend (next dev) hot-reload. Put `COMPOSE_FILE=docker-compose.dev.yml` in .env (add
+# `:docker-compose.override.yml` for a local override) so plain `docker compose ...` uses it.
+
+x-backend: &backend
+  build: &backend-build
+    context: ./backend
+    args:
+      UV_SYNC_ARGS: ""  # include dev deps (pytest, ruff) in the dev image
+  env_file: .env
+  environment: &backend-env
+    DATABASE_URL: postgres://shellpair:shellpair@postgres:5432/shellpair
+    REDIS_URL: redis://redis:6379/0
+    SHELLPAIR_WORKSPACE_DIR: /workspace
+    SHELLPAIR_NOTES_DIR: /notes
+    DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+  volumes:
+    - ./backend:/app
+    - ./workspace:/workspace
+    - ./notes:/notes
+  depends_on: &backend-deps
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_started
+    migrate:
+      condition: service_completed_successfully
+
+# backend, frontend and the WireGuard agent share the network namespace of `net`, so the agent's
+# tunnels are plain routes for the other two. A container joins a namespace when it is created:
+# if `net` is ever recreated, run `docker compose up -d` so compose recreates the ones joined to it.
+x-via-net: &via-net
+  network_mode: "service:net"
+  depends_on:
+    <<: *backend-deps
+    net:
+      condition: service_started
+
+# Postgres and Redis are not published to the host (the stack may run on a machine
+# in a network); to reach them from the host add `ports:` in docker-compose.override.yml.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: shellpair
+      POSTGRES_PASSWORD: shellpair
+      POSTGRES_DB: shellpair
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shellpair"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:8
+
+  # One-shot: apply migrations before the backend starts.
+  migrate:
+    <<: *backend
+    command: python manage.py migrate --noinput
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Holds the network namespace of backend and wg, and nothing else: it has no code and
+  # no reason to restart, so the tunnels outlive restarts and rebuilds of the other three. The
+  # backend's published port and its name on the network therefore live here.
+  net:
+    image: busybox:1.37
+    command: sleep infinity
+    init: true
+    restart: unless-stopped
+    # ShellPair never routes between networks: peers of the WireGuard server must not see each other.
+    sysctls:
+      net.ipv4.ip_forward: 0
+    ports:
+      - "3000:3000"
+      - "8000:8000"
+      # WireGuard server (Settings → WG Server): its port is chosen there, from this range. Keep the
+      # range small: Docker starts two proxy processes per published port.
+      - "${SHELLPAIR_WG_PORTS:-51820-51829}:${SHELLPAIR_WG_PORTS:-51820-51829}/udp"
+    networks:
+      default:
+        aliases: [backend]
+
+  # WireGuard agent (apps/vpn): the only service with NET_ADMIN. It makes the interfaces in the
+  # shared namespace match the database; the backend just uses the routes.
+  wg:
+    <<: [*backend, *via-net]
+    command: python manage.py wg_agent
+    cap_add: [NET_ADMIN]
+    restart: unless-stopped
+
+  backend:
+    <<: [*backend, *via-net]
+    command: uvicorn config.asgi:application --host 0.0.0.0 --port 8000 --reload
+
+  # In the shared namespace too, so a VPN peer that may open ShellPair finds the interface at
+  # ShellPair's VPN address. WebSockets go to port 8000 of whatever host the page was opened at.
+  frontend:
+    build:
+      context: ./frontend
+      target: dev
+    command: pnpm dev -H 0.0.0.0
+    network_mode: "service:net"
+    environment:
+      BACKEND_URL: http://localhost:8000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on: [net, backend]
+
+  # Disposable SSH target for the backend tests (user shellpair / password shellpair, sudo allowed):
+  # `tests/conftest.py` skips the SSH tests when it is not running.
+  ssh-web:
+    image: linuxserver/openssh-server
+    hostname: ssh-web
+    environment:
+      USER_NAME: shellpair
+      USER_PASSWORD: shellpair
+      PASSWORD_ACCESS: "true"
+      SUDO_ACCESS: "true"
+
+volumes:
+  pgdata:

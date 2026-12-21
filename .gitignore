@@ -1,0 +1,23 @@
+.env
+# this machine's compose tweaks (host ports)
+docker-compose.override.yml
+# this instance's deploy script
+/rebuild.sh
+.DS_Store
+# backend
+backend/.venv/
+backend/db.sqlite3*
+backend/staticfiles/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+# the users' notes
+/notes/
+# the agent's memory
+/workspace/
+# old copies of it
+/archive/
+# the root of a self-made certificate, saved by install.sh
+/shellpair-root.crt
+# updates: the version, the request of the button, the log, database dumps
+/update/

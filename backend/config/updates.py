@@ -1,0 +1,118 @@
+"""
+Updates: which version runs, whether a newer release exists, and the "Update" button.
+
+A release is a git tag `vX.Y.Z`. The backend never updates anything itself (it has no access to
+Docker): it leaves an empty request file, systemd on the host sees it and runs `./upgrade.sh`,
+which picks the version on its own. `SHELLPAIR_UPDATE_DIR` is mounted read-only except `request/`,
+so nothing written here is read, or followed as a link, by the script that runs on the host.
+"""
+
+import re
+import threading
+import time
+from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
+
+import httpx2 as httpx
+from django.conf import settings
+from rest_framework import status
+from rest_framework.decorators import api_view
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from apps.agent import runs
+
+CHECK_EVERY = 3 * 3600
+RETRY_AFTER = 10 * 60  # after a check that failed
+STUCK_AFTER = 30 * 60  # an update that has written nothing for this long is dead (a reboot)
+LOG_LINES = 30
+
+Version = tuple[int, int, int]
+
+_TAG = re.compile(rb" refs/tags/v(\d+)\.(\d+)\.(\d+)(?=[\0\n^])")
+_lock = threading.Lock()
+_latest: Version | None = None
+_next_check = 0.0
+
+
+def _fetch_latest() -> Version | None:
+    """The newest release: the tags git itself would list, the same request on any git server."""
+    url = settings.SHELLPAIR_REPO_URL + ".git/info/refs?service=git-upload-pack"
+    resp = httpx.get(url, timeout=5, follow_redirects=True).raise_for_status()
+    return max((tuple(map(int, tag)) for tag in _TAG.findall(resp.content)), default=None)
+
+
+def latest() -> Version | None:
+    """Asked at most once in CHECK_EVERY; a failed check keeps the last answer."""
+    global _latest, _next_check
+    with _lock:
+        if time.monotonic() >= _next_check:
+            try:
+                _latest = _fetch_latest()
+                _next_check = time.monotonic() + CHECK_EVERY
+            except httpx.HTTPError:
+                _next_check = time.monotonic() + RETRY_AFTER
+        return _latest
+
+
+def _read(name: str) -> str:
+    try:
+        return (settings.SHELLPAIR_UPDATE_DIR / name).read_text(errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def _request_file() -> Path:
+    return settings.SHELLPAIR_UPDATE_DIR / "request" / "now"
+
+
+def _state() -> str:
+    """`idle`, `running` (from the click to the end of the script) or `failed`."""
+    if _request_file().exists():
+        return "running"
+    state = _read("status")
+    if state == "running":
+        try:
+            written = (settings.SHELLPAIR_UPDATE_DIR / "log").stat().st_mtime
+        except OSError:
+            written = 0
+        return "running" if time.time() - written < STUCK_AFTER else "failed"
+    return "failed" if state == "failed" else "idle"
+
+
+def _payload() -> dict:
+    # `git describe`, written by the scripts: `v0.2.0`, or `v0.2.0-3-gabc1234` for a commit after
+    # it. Empty in the dev stack, which is not updated from here.
+    version = _read("version")
+    tag = re.match(r"v(\d+)\.(\d+)\.(\d+)", version)
+    current = tuple(map(int, tag.groups())) if tag else (0, 0, 0)
+    newest = latest() if version else None
+    newer = "v{}.{}.{}".format(*newest) if newest and newest > current else ""
+    state = _state()
+    log = "\n".join(_read("log").splitlines()[-LOG_LINES:]) if state == "failed" else ""
+    repo = urlsplit(settings.SHELLPAIR_REPO_URL)
+    page = urlunsplit(repo._replace(netloc=repo.netloc.rpartition("@")[2]))
+    return {
+        "version": version,
+        "available": newer,
+        "release_url": f"{page}/releases/tag/{newer}" if newer else "",
+        # install.sh leaves `button` once systemd watches for the request.
+        "can_update": (settings.SHELLPAIR_UPDATE_DIR / "button").exists(),
+        "state": state,
+        # git names the remote in its errors, with a token if the operator put one into the URL.
+        "log": re.sub(r"://[^/@\s]+@", "://", log),
+        "running_agents": runs.running(),
+    }
+
+
+@api_view(["GET", "POST"])
+def update(request: Request) -> Response:
+    if request.method == "GET":
+        return Response(_payload())
+    payload = _payload()
+    if not payload["can_update"] or not payload["available"]:
+        return Response({"detail": "There is nothing to update."}, status.HTTP_409_CONFLICT)
+    if payload["state"] != "running":
+        _request_file().touch()
+        payload = _payload()
+    return Response(payload, status.HTTP_202_ACCEPTED)

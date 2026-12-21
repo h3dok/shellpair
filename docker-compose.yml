@@ -1,0 +1,129 @@
+# ShellPair: `docker compose up -d --build` → https://$SHELLPAIR_HOST (Caddy on 443, port 80 redirects to it).
+# The development stack, with mounted sources and hot reload, is docker-compose.dev.yml.
+
+x-backend: &backend
+  build: ./backend
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://shellpair:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/shellpair
+    REDIS_URL: redis://redis:6379/0
+    SHELLPAIR_WORKSPACE_DIR: /workspace
+    SHELLPAIR_NOTES_DIR: /notes
+    SHELLPAIR_UPDATE_DIR: /update
+    DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+  volumes:
+    - ./workspace:/workspace
+    - ./notes:/notes
+    # Updates (config/updates.py): the backend may only leave a request, the rest is the host's.
+    - ./update:/update:ro
+    - ./update/request:/update/request
+  depends_on: &backend-deps
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_started
+    migrate:
+      condition: service_completed_successfully
+
+# backend, frontend and the WireGuard agent share the network namespace of `net`, so the agent's
+# tunnels are plain routes for the other two. A container joins a namespace when it is created:
+# if `net` is ever recreated, run `docker compose up -d` so compose recreates the ones joined to it.
+x-via-net: &via-net
+  network_mode: "service:net"
+  depends_on:
+    <<: *backend-deps
+    net:
+      condition: service_started
+
+# Only Caddy (80, 443) and the WireGuard range are published; Postgres, Redis, Next (3000) and the
+# backend (8000) are not.
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: shellpair
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: shellpair
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shellpair"]
+      interval: 5s
+      retries: 30
+
+  redis:
+    image: redis:8
+    restart: unless-stopped
+
+  # One-shot: apply migrations before the backend starts.
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: python manage.py migrate --noinput
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Holds the network namespace of backend and wg, and nothing else: it has no code and
+  # no reason to restart, so the tunnels outlive restarts and rebuilds of the other three. The
+  # backend's published port and its name on the network therefore live here.
+  net:
+    image: busybox:1.37
+    command: sleep infinity
+    init: true
+    restart: unless-stopped
+    # ShellPair never routes between networks: peers of the WireGuard server must not see each other.
+    sysctls:
+      net.ipv4.ip_forward: 0
+    ports:
+      # WireGuard server (Settings → WG Server): its port is chosen there, from this range. Keep the
+      # range small: Docker starts two proxy processes per published port.
+      - "${SHELLPAIR_WG_PORTS:-51820-51829}:${SHELLPAIR_WG_PORTS:-51820-51829}/udp"
+    networks:
+      default:
+        aliases: [backend]
+
+  # HTTPS in front of Next (/) and the backend's WebSockets (/ws/), for the addresses in
+  # SHELLPAIR_ALLOW_FROM only; see Caddyfile.
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      SHELLPAIR_HOST: ${SHELLPAIR_HOST:?set SHELLPAIR_HOST in .env}
+      SHELLPAIR_ALLOW_FROM: ${SHELLPAIR_ALLOW_FROM:-private_ranges}
+    ports:
+      # IPv4 only: Docker hands IPv6 clients over through a proxy, and Caddy would see the
+      # proxy's private address instead of theirs, which SHELLPAIR_ALLOW_FROM lets in.
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [net, frontend, backend]
+
+  # WireGuard agent (apps/vpn): the only service with NET_ADMIN. It makes the interfaces in the
+  # shared namespace match the database; the backend just uses the routes.
+  wg:
+    <<: [*backend, *via-net]
+    command: python manage.py wg_agent
+    cap_add: [NET_ADMIN]
+
+  # The image's own command: one uvicorn worker (the SSH sessions live in its memory).
+  backend:
+    <<: [*backend, *via-net]
+
+  # In the shared namespace too, so a VPN peer that may open ShellPair finds the interface at
+  # ShellPair's VPN address. The image builds the app when it starts (the proxy to the backend is
+  # fixed at build time) and then runs `next start`.
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    network_mode: "service:net"
+    environment:
+      BACKEND_URL: http://localhost:8000
+    depends_on: [net, backend]
+
+volumes:
+  pgdata:
+  caddy_data:

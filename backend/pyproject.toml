@@ -1,0 +1,43 @@
+[project]
+name = "shellpair-backend"
+version = "0.1.0"
+description = "ShellPair backend: inventory, SSH terminals, AI agent"
+requires-python = ">=3.12"
+dependencies = [
+    "asyncssh[bcrypt]>=2.24.1",
+    "channels>=4.3.2",
+    "channels-redis>=4.3.0",
+    "cryptography>=50.0.2",
+    "django>=6.0,<6.1",
+    "django-environ>=0.14.0",
+    "djangorestframework>=3.18.3",
+    "psycopg[binary]>=3.3.9",
+    "pydantic-ai-slim[anthropic,mcp,openai,ui]==2.71.0",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[dependency-groups]
+dev = [
+    "daphne>=4.2.3",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-django>=4.14.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+asyncio_mode = "auto"
+markers = [
+    "stored_api_key: chats need a really saved API key (no test stub)",
+    "real_model_list: call the real catalog.fetch_models (the test fakes the Anthropic client)",
+    "agent_folders: the notes start with the agent's folders and READMEs, as in a real instance",
+]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["**/migrations/*"]
+
+[tool.ruff.lint]
+# Django Meta/class attributes are idiomatic mutable class vars.
+extend-ignore = ["RUF012"]
