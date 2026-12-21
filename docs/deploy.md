@@ -2,7 +2,7 @@
 
 `docker-compose.yml` is the real instance, `docker-compose.dev.yml` the development stack.
 
-- **Install**: `./install.sh` (README has the steps). Without `.env` it asks for `SHELLPAIR_HOST`,
+- **Install**: `./install.sh` (`install.md` has the steps). Without `.env` it asks for `SHELLPAIR_HOST`,
   `SHELLPAIR_ALLOW_FROM` (each word checked: `private_ranges`, an address, a network) and
   `TIME_ZONE` and writes `.env` from `.env.example` (in a terminal only; under the address question it lists the server's own IPv4 addresses, without Docker's bridges); with `.env` it asks
   nothing. It generates the empty secrets (`DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`, the Fernet
@@ -41,14 +41,14 @@
   the backend (port 8000), everything else to Next (3000); both are published nowhere else, only
   Caddy and the WireGuard range are. Caddy's automatic HTTPS picks the certificate: Let's Encrypt
   for a public domain, its own CA for an IP address or a local name (kept in the `caddy_data`
-  volume; the root is installed once per computer, README). There is no `tls internal`. Over
+  volume; the root is installed once per computer, `install.md`). There is no `tls internal`. Over
   https the browser has `navigator.clipboard` and `crypto.randomUUID`, which a plain-http page does
   not (`lib/utils.ts` `newId` and `copyText` work around that for the VPN address, which is http).
 - **Who may open it**: `SHELLPAIR_ALLOW_FROM` (Caddy's `remote_ip`, default `private_ranges`):
   for anything else Caddy closes the connection without an answer (`abort`, on 80 and 443, inside
   `route` so it runs before `redir`/`handle`): no status, nothing that shows ShellPair is there, and
   the sign-in page and `/setup` are out of reach. Caddy answers Let's Encrypt's checks before its routes.
-  A firewall in front (README) may close 443 to all but the operator; with a domain port 80 stays
+  A firewall in front (`install.md`) may close 443 to all but the operator; with a domain port 80 stays
   open to everyone for the HTTP-01 check (Let's Encrypt's addresses are not published). Ports 80 and 443 are published on
   IPv4 only: Docker passes IPv6 clients through its userland proxy, and Caddy would see the proxy's
   private address, which the default list lets in. A request for another name (the bare IP of a

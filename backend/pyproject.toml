@@ -2,6 +2,7 @@
 name = "shellpair-backend"
 version = "0.1.0"
 description = "ShellPair backend: inventory, SSH terminals, AI agent"
+license = "AGPL-3.0-only"
 requires-python = ">=3.12"
 dependencies = [
     "asyncssh[bcrypt]>=2.24.1",

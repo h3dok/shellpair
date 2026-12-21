@@ -181,7 +181,7 @@ case $own_cert in
     if [ -f shellpair-root.crt ]; then
       echo
       echo "The certificate is ShellPair's own. Install shellpair-root.crt once on each computer"
-      echo "that opens ShellPair as a trusted authority (see README), or the browser keeps warning."
+      echo "that opens ShellPair as a trusted authority (see docs/install.md), or the browser keeps warning."
     fi
     ;;
 esac

@@ -98,6 +98,7 @@ Read the one that matches what you change; each is the full description of that 
 
 - [`docs/inventory.md`](docs/inventory.md) — groups, folder tree, hosts, logins and SSH keys, jump hosts.
   Moves go through `apps/inventory/tree.py`; secrets are write-only; host `notes` is the agent's memory of the host.
+- [`docs/install.md`](docs/install.md) — for the person who installs it: access, firewall, certificates, updates, backup.
 - [`docs/deploy.md`](docs/deploy.md) — a real instance: `docker-compose.yml`, `.env`, Caddy (https, own
   certificate), the WebSocket URL (`lib/ws.ts`).
 - [`docs/vpn.md`](docs/vpn.md) — WireGuard. Tunnels are routes inside `net`'s namespace, only `wg`
