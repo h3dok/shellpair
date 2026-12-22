@@ -97,10 +97,16 @@ export function TabArea() {
             <Plus />
           </Button>
         </div>
-        {activeTab && <SessionBar tab={activeTab} />}
+        {activeTab && !sidebar.isMobile && <SessionBar tab={activeTab} />}
         <CloseWorkingTab />
         <ConfirmHost />
       </div>
+      {/* A small screen has no room for both on one row: the tab's controls get a row of their own. */}
+      {activeTab && sidebar.isMobile && (
+        <div className="flex h-8 shrink-0 items-stretch border-b empty:hidden">
+          <SessionBar tab={activeTab} className="flex-1 border-l-0" />
+        </div>
+      )}
 
       <div className="relative min-h-0 flex-1">
         {tabs.map((tab) => (

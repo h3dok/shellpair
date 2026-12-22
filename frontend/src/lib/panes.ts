@@ -76,6 +76,8 @@ export async function openPane(
   if (key) arranging.delete(key);
   const store = useWorkspace.getState();
   if (where) store.movePane(tabId, pane, where);
+  // What the operator opens is what they want to see, also in a tab showing one pane at a time.
+  store.setFocused(tabId, pane);
   if (typeof what !== "string") {
     if ("terminal" in what) store.setActiveTerminal(tabId, pane);
     // A host that is new to the session joined it with the pane.

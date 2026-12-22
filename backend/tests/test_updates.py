@@ -95,3 +95,20 @@ def test_an_update_cut_off_by_a_reboot_has_failed(admin_client, folder):
     old = time.time() - updates.STUCK_AFTER - 1
     os.utime(folder / "log", (old, old))
     assert admin_client.get("/api/update/").json()["state"] == "failed"
+
+
+def test_an_update_that_ends_during_the_answer_is_not_over_yet(admin_client, folder, monkeypatch):
+    """The new backend asks for releases first: "old version, idle" would stop the page's polling."""
+    (folder / "status").write_text("running\n")
+    (folder / "log").write_text("health")
+
+    def finish(url, **kwargs):
+        (folder / "version").write_text("v0.10.0\n")
+        (folder / "status").write_text("done\n")
+        return httpx.Response(200, content=REFS, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(updates.httpx, "get", finish)
+    body = admin_client.get("/api/update/").json()
+    assert (body["version"], body["state"]) == ("v0.9.0", "running")
+    body = admin_client.get("/api/update/").json()
+    assert (body["version"], body["state"]) == ("v0.10.0", "idle")

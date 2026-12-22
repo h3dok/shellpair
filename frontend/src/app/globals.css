@@ -168,6 +168,13 @@
     cursor: pointer;
   }
 }
+/* The shadcn fields are 16px on a small screen (`text-base md:text-sm`): there they take the
+   app's text size too, like everything else. Outside the layers, so it wins over the utility. */
+@media (width < 48rem) {
+  :is([data-slot="input"], [data-slot="textarea"]) {
+    font-size: var(--text-sm);
+  }
+}
 /* One scrollbar, 6px like the terminal's (`overviewRuler.width` in terminal-view), everywhere.
    Chromium ignores the ::-webkit-scrollbar rules for an element with `scrollbar-width` or
    `scrollbar-color` set, so those (the `scrollbar-thin` / `scrollbar-thumb-*` utilities) are

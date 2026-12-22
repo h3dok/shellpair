@@ -121,14 +121,15 @@ function BookmarksDialog({
           >
             <Input
               aria-label="Name"
-              className="w-40"
+              // Narrower on a phone, so the address keeps most of the row.
+              className="w-24 shrink-0 sm:w-40"
               value={row.name}
               onChange={(e) => set(i, { name: e.target.value })}
               placeholder="Zabbix"
             />
             <Input
               aria-label="Address"
-              className="flex-1"
+              className="min-w-0 flex-1"
               value={row.url}
               onChange={(e) => set(i, { url: e.target.value })}
               placeholder="https://zabbix.example.com"

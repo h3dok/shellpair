@@ -48,9 +48,11 @@ import {
   type SessionTab as TabState,
   fileLeaf,
   fileOf,
+  focusOf,
   hostOf,
   ordinalOf,
   tilesOf,
+  useOnePane,
   useWorkspace,
 } from "@/lib/workspace-store";
 import { cn } from "cn";
@@ -103,6 +105,7 @@ const dragSnippets = paneDrag(SNIPPETS);
 
 /** Bring a pane of a tab to the operator's eye: a short outline, and the cursor into its editor. */
 export function showPane(tabId: string, id: string) {
+  useWorkspace.getState().setFocused(tabId, id);
   const pane = document
     .getElementById(`panel-${tabId}`)
     ?.querySelector<HTMLElement>(`[data-pane="${CSS.escape(id)}"]`);
@@ -239,7 +242,15 @@ export function SessionPanes({
   const layout = dragLayout ?? reconcile(tab.layout ?? null, tilesOf(tab));
   const hidden = hiddenOf(tab);
   const empty = !hidden.has(EMPTY);
-  const { panes, dividers } = arrange(layout, hidden);
+  const arranged = arrange(layout, hidden);
+  // One pane at a time: the focused one fills the tab, the others stay mounted but not shown
+  // (no rect), so their terminals keep running. Nothing to move or resize then.
+  const onePane = useOnePane(tab);
+  const pick = onePane && arranged.panes.length > 1 ? focusOf(tab) : null;
+  const focused = arranged.panes.find((p) => p.id === pick)?.id ?? (pick ? arranged.panes[0].id : null);
+  const { panes, dividers } = focused
+    ? { panes: [{ id: focused, rect: { x: 0, y: 0, w: 1, h: 1 } }], dividers: [] }
+    : arranged;
   const rects = new Map(panes.map((p) => [p.id, p.rect]));
   const tiled = panes.length > 1;
   // Where a drop would take a whole side of the tab (the pointer is at an edge of the area).

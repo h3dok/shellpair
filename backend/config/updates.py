@@ -81,6 +81,9 @@ def _state() -> str:
 
 
 def _payload() -> dict:
+    # Before the version, which the script writes first: an update that ends while `latest` waits
+    # is still "running" here, and the page asks again. "Old version, idle" would stop it.
+    state = _state()
     # `git describe`, written by the scripts: `v0.2.0`, or `v0.2.0-3-gabc1234` for a commit after
     # it. Empty in the dev stack, which is not updated from here.
     version = _read("version")
@@ -88,7 +91,6 @@ def _payload() -> dict:
     current = tuple(map(int, tag.groups())) if tag else (0, 0, 0)
     newest = latest() if version else None
     newer = "v{}.{}.{}".format(*newest) if newest and newest > current else ""
-    state = _state()
     log = "\n".join(_read("log").splitlines()[-LOG_LINES:]) if state == "failed" else ""
     repo = urlsplit(settings.SHELLPAIR_REPO_URL)
     page = urlunsplit(repo._replace(netloc=repo.netloc.rpartition("@")[2]))

@@ -1,4 +1,6 @@
 import { create } from "zustand";
+
+import { useIsMobile } from "@/hooks/use-mobile";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import {
@@ -73,6 +75,13 @@ export type SessionTab = {
   /** Open terminals, by key. */
   terminals: string[];
   activeTerminal: string | null;
+  /**
+   * The tab shows one pane at a time, picked from a list in the session bar, instead of all of
+   * them side by side (`useOnePane`: always so on a small screen). Per tab and per device.
+   */
+  onePane?: boolean;
+  /** The pane shown while the tab shows one pane at a time; read it with `focusOf`. */
+  focused?: string;
   /** The saved layout this tab was opened from or last saved as (its name). */
   savedAs?: string;
 };
@@ -143,6 +152,9 @@ type WorkspaceState = {
   /** Put a pane that is open next to another one. */
   movePane: (tabId: string, id: string, where: Place) => void;
   setActiveTerminal: (tabId: string, key: string) => void;
+  setOnePane: (tabId: string, on: boolean) => void;
+  /** The pane to show while the tab shows one pane at a time. */
+  setFocused: (tabId: string, pane: string) => void;
 
   /** Tabs where typing in one terminal goes to all of them. Not stored: it is off after a reload. */
   broadcast: Record<string, true>;
@@ -186,8 +198,27 @@ export const panesOf = (t: SessionTab) => [
   ...(t.agentOpen && !t.agentHidden ? [AGENT] : []),
 ];
 
-/** `t` showing exactly `panes`; an arrangement the operator made keeps its shape. */
+/**
+ * The pane a tab shows while it shows one pane at a time: the one picked, else the terminal last
+ * used, else the first pane (null for a tab with nothing open).
+ */
+export function focusOf(t: SessionTab): string | null {
+  const panes = panesOf(t);
+  if (t.focused !== undefined && panes.includes(t.focused)) return t.focused;
+  return t.activeTerminal ?? panes[0] ?? null;
+}
+
+/**
+ * `t` showing exactly `panes`; an arrangement the operator made keeps its shape. A pane that
+ * comes (opened by the agent or on another device) is shown when the tab shows one pane at a
+ * time, but not over the chat: the operator reading or writing to the agent stays there.
+ */
 function withPanes(t: SessionTab, panes: string[]): SessionTab {
+  const before = panesOf(t);
+  const added = panes.filter((p) => !before.includes(p)).at(-1);
+  // A new tab starts at its default (`focusOf`).
+  const focused =
+    before.length > 0 && added !== undefined && focusOf(t) !== AGENT ? added : t.focused;
   const terminals = panes.filter(isTerminal);
   const shown = panes.includes(AGENT);
   const next: SessionTab = {
@@ -203,6 +234,7 @@ function withPanes(t: SessionTab, panes: string[]): SessionTab {
       t.activeTerminal !== null && terminals.includes(t.activeTerminal)
         ? t.activeTerminal
         : (terminals.at(-1) ?? null),
+    focused,
   };
   return { ...next, layout: t.layout === undefined ? undefined : reconcile(t.layout, tilesOf(next)) };
 }
@@ -353,6 +385,12 @@ export const useWorkspace = create<WorkspaceState>()(
             t.activeTerminal === key ? t : { ...t, activeTerminal: key },
           ),
         })),
+      setOnePane: (tabId, on) =>
+        set((s) => ({ tabs: patchTab(s.tabs, tabId, (t) => ({ ...t, onePane: on })) })),
+      setFocused: (tabId, pane) =>
+        set((s) => ({
+          tabs: patchTab(s.tabs, tabId, (t) => (t.focused === pane ? t : { ...t, focused: pane })),
+        })),
 
       broadcast: {},
       setBroadcast: (tabId, on) =>
@@ -400,3 +438,8 @@ export const useWorkspace = create<WorkspaceState>()(
     },
   ),
 );
+
+/** The tab shows one pane at a time: the operator's choice for it, and always on a small screen. */
+export function useOnePane(tab: SessionTab): boolean {
+  return useIsMobile() || !!tab.onePane;
+}

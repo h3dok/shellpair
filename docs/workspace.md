@@ -15,14 +15,16 @@ Details moved out of `AGENTS.md` (read when working in this area).
   `sidebarWidth`, double click resets, dragged under ~120px it hides).
 - **Top bar** (`workspace/top-bar.tsx`), the first row of the content: the bookmarks (see
   "Bookmarks") and, on the right, the quick access, which does not depend on the tab in front:
-  "My keys" (the SSH keys by name, a click copies the public half) and "Quick note" (a new draft);
-  before them "Update to vX.Y.Z" while there is a newer release (`docs/deploy.md`). The
+  "My keys" (the SSH keys by name, a click copies the public half, the button says "Copied" for a moment; "New key" at the bottom) and "Quick note" (a new draft);
+  before them "Update to vX.Y.Z" while there is a newer release (`docs/deploy.md`). On a small
+  screen (under 768px) "My keys" and "Quick note" are not shown. The
   controls of the tab itself are a row below, in the tab bar.
   It has the sidebar's background and buttons without a border, to read as the app's strip and not
   as part of the tab.
 - **Tab bar** (`workspace/tab-area.tsx`): the tabs, then a "+" that is always last: a new tab with
   the agent chat as its one pane (hosts, notes and files are added in the tab). On the right,
-  behind a left border: the session bar of the tab in front.
+  behind a left border: the session bar of the tab in front; on a small screen it is a row of its
+  own under the tabs, with the list of panes taking the room the buttons leave.
   A tab's icon says what it holds (`tabKind`, from its panes in the store): a terminal, terminals,
   a note, a file, a file browser, the chat alone, or a grid for a mix; the snippets do not count.
   Its tooltip lists the panes ("2 terminals, chat").
@@ -32,7 +34,9 @@ Details moved out of `AGENTS.md` (read when working in this area).
   each `-  13px  +` within 11-15px, by default 14 for the text and 13 for the terminals and the
   editor (`lib/font-size.ts`): **Text size** of the interface, **Terminal** and **Editor**; last **Sign out** (with its confirmation). The interface
   size is the CSS variable `--app-font-size` that `text-sm` reads (`text-xs` is one px less) and the
-  file trees take through `--trees-font-size-override` (`globals.css`); heights and spacing do not
+  file trees take through `--trees-font-size-override` (`globals.css`; the shadcn fields, 16px on
+  a small screen by their own classes, take it there too, and `maximumScale: 1` in the viewport of
+  `app/layout.tsx` keeps iOS from zooming to a field under 16px); heights and spacing do not
   change. The editor size is `--editor-font-size`, read by `workspace-editor.tsx` (`--diffs-font-size`
   and a 1.54 line height in its `unsafeCSS`). The terminal size is applied live to every open xterm
   (refit, so the SSH session gets the new rows and columns). The two CSS variables are set before
@@ -118,6 +122,18 @@ Details moved out of `AGENTS.md` (read when working in this area).
   of two, so a grid beside the chat comes out even). A host new to the session is PATCHed into `host_ids` first, so the tab's agent may use it too.
   Drag data: `{kind: "host", id}` / `{kind: "pane", id}`; the sidebar tree ignores everything that
   is not its own (`isTreeDrag` / `isTreeDrop` in `host-tree.tsx`).
+- **One pane at a time** (`SessionTab.onePane`, per tab and per device; always on a screen under
+  768px, `useOnePane`): the tab shows one of its panes over its whole area and the session bar gets
+  a list of the panes (`PanePicker` in `session-tab.tsx`) to pick the one shown
+  (`SessionTab.focused`, read with `focusOf`: else the terminal last used, else the first pane).
+  The switch is an icon button of the session bar (none on a small screen). The arrangement is not
+  touched: `SessionPanes` gives the focused pane the whole rect and the others none, so they stay
+  mounted and their terminals run; nothing can be moved or resized then, and "Make all panes
+  equal" is not shown. A pane the operator opens or shows (`openPane`, `showPane`, a host chip)
+  becomes the one shown; a pane that comes otherwise (the agent's `open_in_tab`, another device)
+  becomes it too, but not while the chat is the one shown (`withPanes`), so the operator talking
+  to the agent is not taken away from it. The Agent switch, while the chat is open but another
+  pane is shown, shows the chat instead of closing it.
 - **Terminals** are the backend's (`SessionHub.terminals`, keyed by session and key): the tile's
   WebSocket only attaches (`{type: "attach", session_id, key}`), which starts the shell when it
   is not running and replays its scrollback when it is, so a reload or another device lands in

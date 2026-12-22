@@ -2,8 +2,14 @@
 
 import {
   Bot,
+  ChevronsUpDown,
+  FileCode,
+  FolderTree,
   Keyboard,
   LayoutGrid,
+  type LucideIcon,
+  Maximize2,
+  NotebookText,
   PanelRightClose,
   PanelRightOpen,
   Save,
@@ -13,24 +19,48 @@ import {
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
+import { cn } from "cn";
 
 import { SessionChat } from "@/components/session/session-chat";
 import { SessionPanes, dragAgent, fitSnippets } from "@/components/session/terminals";
 import { SftpPanel } from "@/components/sftp/sftp-panel";
 import { PanelHeader } from "@/components/workspace/panel-header";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { httpStatus } from "@/lib/api";
 import { type SessionDetail, useSession } from "@/lib/agent";
 import { useSyncLayout } from "@/lib/layouts";
 import { showPanes, usePanes } from "@/lib/panes";
 import { useSessionEvents } from "@/lib/session-events";
 import { useSessionTabs } from "@/lib/sessions";
-import { AGENT, SNIPPETS, browserHost, equalizeAll, reconcile } from "@/lib/terminal-layout";
+import {
+  AGENT,
+  SNIPPETS,
+  browserHost,
+  equalizeAll,
+  isBrowserLeaf,
+  isNoteLeaf,
+  noteOf,
+  reconcile,
+} from "@/lib/terminal-layout";
 import {
   type SessionTab as TabState,
+  fileOf,
+  focusOf,
+  hostOf,
+  isFileLeaf,
+  ordinalOf,
   panesOf,
   terminalKey,
   tilesOf,
+  useOnePane,
   useWorkspace,
 } from "@/lib/workspace-store";
 
@@ -146,22 +176,52 @@ export function SessionTab({ tab }: { tab: TabState }) {
  * arrangement (equal panes, save as a layout), the typing-in-all switch, the snippets switch and
  * the agent chat switch. The conditional ones come first, so the agent switch never moves.
  */
-export function SessionBar({ tab }: { tab: TabState }) {
-  const loaded = !!useSession(tab.id).data;
+export function SessionBar({ tab, className }: { tab: TabState; className?: string }) {
+  const session = useSession(tab.id).data;
   const panes = usePanes(tab.id);
   const shown = tab.agentOpen && !tab.agentHidden;
   const setLayout = useWorkspace((s) => s.setLayout);
   const setSavingLayout = useWorkspace((s) => s.setSavingLayout);
   const typingInAll = useWorkspace((s) => !!s.broadcast[tab.id]);
   const setBroadcast = useWorkspace((s) => s.setBroadcast);
-  if (!loaded) return null;
+  const chosen = !!tab.onePane;
+  const setOnePane = useWorkspace((s) => s.setOnePane);
+  const setFocused = useWorkspace((s) => s.setFocused);
+  const mobile = useIsMobile();
+  const onePane = useOnePane(tab);
+  if (!session) return null;
+  const many = panesOf(tab).length > 1;
+  // Showing one pane at a time, the Agent switch first brings a chat that is open but not shown.
+  const agentBehind = onePane && many && shown && focusOf(tab) !== AGENT;
 
   return (
-    <div role="toolbar" aria-label="Session" className="flex shrink-0 items-center gap-0.5 border-l px-1">
+    <div
+      role="toolbar"
+      aria-label="Session"
+      className={cn("flex shrink-0 items-center gap-0.5 border-l px-1", className)}
+    >
+      {onePane && many && (
+        // On a row of its own (a small screen) the list takes the room the buttons leave.
+        <PanePicker tab={tab} hostNames={hostNamesOf(session)} wide={mobile} />
+      )}
+      {/* A small screen always shows one pane at a time: no switch there. */}
+      {!mobile && (many || chosen) && (
+        <Button
+          size="icon-sm"
+          variant={chosen ? "secondary" : "ghost"}
+          aria-pressed={chosen}
+          aria-label="One pane at a time"
+          title={chosen ? "Show all panes of this tab side by side" : "This tab: one pane at a time, picked from a list"}
+          onClick={() => setOnePane(tab.id, !chosen)}
+        >
+          <Maximize2 />
+        </Button>
+      )}
       {/* Arranging makes sense once there is more than one pane. */}
-      {panesOf(tab).length > 1 && (
+      {many && (
         <>
-          <Button
+          {!onePane && (
+            <Button
             size="icon-sm"
             variant="ghost"
             aria-label="Make all panes equal"
@@ -170,7 +230,8 @@ export function SessionBar({ tab }: { tab: TabState }) {
             onClick={() => setLayout(tab.id, equalizeAll(reconcile(tab.layout ?? null, tilesOf(tab))))}
           >
             <LayoutGrid />
-          </Button>
+            </Button>
+          )}
           <Button
             size="icon-sm"
             variant="ghost"
@@ -220,13 +281,85 @@ export function SessionBar({ tab }: { tab: TabState }) {
         size="xs"
         variant={shown ? "secondary" : "outline"}
         aria-pressed={shown}
-        title={shown ? "Hide the agent chat" : "Show the agent chat"}
-        onClick={() => void (shown ? panes.close(AGENT) : panes.open(AGENT))}
+        title={agentBehind ? "Show the agent chat" : shown ? "Hide the agent chat" : "Show the agent chat"}
+        onClick={() =>
+          agentBehind
+            ? setFocused(tab.id, AGENT)
+            : void (shown ? panes.close(AGENT) : panes.open(AGENT))
+        }
       >
         {shown ? <PanelRightClose /> : tab.agentOpen ? <PanelRightOpen /> : <Bot />}
         Agent
       </Button>
     </div>
+  );
+}
+
+/** Host names of a session by host id. */
+const hostNamesOf = (session: SessionDetail) =>
+  new Map(session.host_ids.map((id, i) => [id, session.host_names[i]]));
+
+/** The name and icon of a pane in the list of `PanePicker`. */
+function paneLabel(pane: string, hostNames: Map<number, string>): { icon: LucideIcon; label: string } {
+  const host = (id: number) => hostNames.get(id) ?? `host #${id}`;
+  const nth = (key: string) => (ordinalOf(key) > 1 ? ` (${ordinalOf(key)})` : "");
+  if (pane === AGENT) return { icon: Bot, label: "Agent" };
+  if (pane === SNIPPETS) return { icon: Zap, label: "Snippets" };
+  if (isNoteLeaf(pane)) return { icon: NotebookText, label: noteOf(pane).split("/").at(-1) ?? pane };
+  if (isFileLeaf(pane)) {
+    const { hostId, path } = fileOf(pane);
+    return { icon: FileCode, label: `${path.split("/").at(-1)} on ${host(hostId)}` };
+  }
+  if (isBrowserLeaf(pane)) {
+    const key = pane.slice("files:".length);
+    return { icon: FolderTree, label: `Files on ${host(browserHost(pane))}${nth(key)}` };
+  }
+  return { icon: Terminal, label: host(hostOf(pane)) + nth(pane) };
+}
+
+/** The list of the tab's panes while it shows one pane at a time: the one picked is shown. */
+function PanePicker({
+  tab,
+  hostNames,
+  wide,
+}: {
+  tab: TabState;
+  hostNames: Map<number, string>;
+  wide?: boolean;
+}) {
+  const setFocused = useWorkspace((s) => s.setFocused);
+  const focused = focusOf(tab);
+  const current = focused ? paneLabel(focused, hostNames) : null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            size="xs"
+            variant="outline"
+            title="Pick the pane to show"
+            className={wide ? "mr-auto min-w-0 flex-1 justify-start" : "max-w-48"}
+          />
+        }
+      >
+        {current && <current.icon />}
+        <span className="truncate">{current?.label ?? "Panes"}</span>
+        <ChevronsUpDown className="ml-auto text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-48 max-w-80">
+        <DropdownMenuRadioGroup value={focused} onValueChange={(pane) => setFocused(tab.id, pane)}>
+          {panesOf(tab).map((pane) => {
+            const { icon: Icon, label } = paneLabel(pane, hostNames);
+            return (
+              <DropdownMenuRadioItem key={pane} value={pane} closeOnClick>
+                <Icon />
+                <span className="truncate">{label}</span>
+              </DropdownMenuRadioItem>
+            );
+          })}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -236,9 +369,11 @@ function AgentChat({ session, tabId }: { session: SessionDetail; tabId: string }
   const onHostActivity = useCallback(
     (hostId: number) => {
       const key = terminalKey(hostId);
-      const { tabs, setActiveTerminal } = useWorkspace.getState();
-      if (tabs.find((t) => t.id === tabId)?.terminals.includes(key)) setActiveTerminal(tabId, key);
-      else void panes.open(key);
+      const { tabs, setActiveTerminal, setFocused } = useWorkspace.getState();
+      if (tabs.find((t) => t.id === tabId)?.terminals.includes(key)) {
+        setActiveTerminal(tabId, key);
+        setFocused(tabId, key);
+      } else void panes.open(key);
     },
     [panes, tabId],
   );

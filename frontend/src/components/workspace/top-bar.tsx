@@ -1,8 +1,9 @@
 "use client";
 
-import { Check, KeyRound, NotebookPen } from "lucide-react";
+import { Check, Copy, KeyRound, NotebookPen, Plus } from "lucide-react";
 import { useState } from "react";
 
+import { SshKeyDialog } from "@/components/inventory/dialogs";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -10,6 +11,8 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
@@ -20,7 +23,6 @@ import { errorText } from "@/lib/agent-files";
 import { type SshKey, useSshKeys } from "@/lib/inventory";
 import { useQuickNote } from "@/lib/notes";
 import { useSessionTabs } from "@/lib/sessions";
-import { useWorkspace } from "@/lib/workspace-store";
 
 /**
  * The first row of the content, level with the sidebar's header: the bookmarks, and on the right
@@ -43,49 +45,73 @@ export function TopBar() {
         className="flex h-full shrink-0 items-center gap-1 border-l px-1"
       >
         <UpdateButton />
-        <SshKeysMenu />
-        <QuickNoteButton />
+        {/* Of no use on a phone: no SSH client there to paste a key into, no room to write a note. */}
+        {!sidebar.isMobile && (
+          <>
+            <SshKeysMenu />
+            <QuickNoteButton />
+          </>
+        )}
       </div>
     </div>
   );
 }
 
-/** The SSH keys by name; a click copies the public half (the private one never leaves the backend). */
+/**
+ * The SSH keys by name; a click copies the public half (the private one never leaves the backend),
+ * the menu closes and the button says "Copied" for a moment. "New key" opens the same dialog as
+ * Settings.
+ */
 function SshKeysMenu() {
   const keys = useSshKeys().data;
-  const openSettings = useWorkspace((s) => s.openSettings);
   const [result, setResult] = useState<"copied" | "failed" | null>(null);
+  const [adding, setAdding] = useState(false);
   const copy = async (key: SshKey) => {
     setResult((await copyText(key.public_key)) ? "copied" : "failed");
     setTimeout(() => setResult(null), 1500);
   };
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            size="xs"
-            variant={result === "failed" ? "destructive" : "ghost"}
-            title={result === "failed" ? "Could not access the clipboard" : "Copy a public SSH key"}
-          />
-        }
-      >
-        {result === "copied" ? <Check /> : <KeyRound />} My keys
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto max-w-72">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Copy public key</DropdownMenuLabel>
-          {keys?.map((key) => (
-            <DropdownMenuItem key={key.id} title={key.fingerprint} onClick={() => void copy(key)}>
-              <KeyRound /> <span className="truncate">{key.name}</span>
-            </DropdownMenuItem>
-          ))}
-          {keys?.length === 0 && (
-            <DropdownMenuItem onClick={openSettings}>No keys yet: add one in Settings</DropdownMenuItem>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              size="xs"
+              variant={result === "failed" ? "destructive" : "ghost"}
+              title={result === "failed" ? "Could not access the clipboard" : "Copy a public SSH key"}
+            />
+          }
+        >
+          {result === "copied" ? (
+            <>
+              <Check /> Copied
+            </>
+          ) : (
+            <>
+              <KeyRound /> My keys
+            </>
           )}
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-auto max-w-72">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Copy public key</DropdownMenuLabel>
+            {keys?.map((key) => (
+              <DropdownMenuItem key={key.id} title={key.fingerprint} onClick={() => void copy(key)}>
+                <KeyRound /> <span className="truncate">{key.name}</span>
+                <DropdownMenuShortcut className="pl-3">
+                  <Copy />
+                </DropdownMenuShortcut>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+          {keys?.length !== 0 && <DropdownMenuSeparator />}
+          <DropdownMenuItem onClick={() => setAdding(true)}>
+            <Plus /> New key
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {adding && <SshKeyDialog onClose={() => setAdding(false)} />}
+    </>
   );
 }
 

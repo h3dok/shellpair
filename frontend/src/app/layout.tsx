@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
 import { terminalFont } from "@/lib/fonts";
@@ -8,6 +8,16 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "ShellPair",
   description: "AI-assisted server administration",
+};
+
+/**
+ * No zoom up to the field in focus on iOS: Safari does it for text under 16px, and the fields take
+ * the app's text size on a phone too (`globals.css`). It also stops pinch zoom on Android.
+ */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

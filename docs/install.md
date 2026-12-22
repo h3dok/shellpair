@@ -68,6 +68,11 @@ each computer that opens ShellPair, or the browser warns and keeps breaking the 
 - macOS: open the file, add it to the System keychain, then in Keychain Access set it to Always Trust.
 - Windows: open the file → Install Certificate → Local Machine → Trusted Root Certification Authorities.
 
+Then quit the browser completely and start it again: a browser that was told to proceed past the
+warning keeps that exception, and shows "Not secure" and asks again from time to time, until it
+restarts. The root changes only if the `caddy_data` volume is removed (`docker compose down -v`, a
+reinstall); then install the new one and remove the old one from the browser.
+
 ## Update
 
 Press **Update** in the top bar: it appears when there is a new release (checked every few hours).
