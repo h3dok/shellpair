@@ -27,7 +27,7 @@ import { useSessionTabs } from "@/lib/sessions";
  * The first row of the content, level with the sidebar's header: the bookmarks, and on the right
  * the quick access, what is at hand whatever tab is in front. The controls of the tab itself are
  * a row below, in the tab bar. It has the sidebar's background and buttons without a border: with
- * the sidebar's header it is one strip of the app, and what is below is the work area.
+ * the sidebar's header it is the canvas the panes lie on.
  */
 export function TopBar() {
   // The button that hides the sidebar lives in the sidebar; while that is hidden it is here, at
@@ -35,7 +35,7 @@ export function TopBar() {
   const sidebar = useSidebar();
   const sidebarShown = sidebar.isMobile ? sidebar.openMobile : sidebar.open;
   return (
-    <div className="flex h-8 shrink-0 items-center border-b bg-sidebar text-sidebar-foreground">
+    <div className="flex h-8 shrink-0 items-center bg-sidebar text-sidebar-foreground">
       {!sidebarShown && <SidebarTrigger size="icon-sm" className="mx-0.5" />}
       <BookmarksBar />
       <div

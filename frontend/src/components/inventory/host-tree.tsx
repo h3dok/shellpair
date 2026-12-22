@@ -16,7 +16,6 @@ import {
   MoreHorizontal,
   Pencil,
   RefreshCw,
-  SquareTerminal,
   Terminal,
   Trash2,
 } from "lucide-react";
@@ -559,6 +558,7 @@ function FolderRow({
 
 /**
  * A row's buttons take no room until the row is hovered or focused: the name has the whole row.
+ * On a touch screen, which has no hover, a host's console button is always shown.
  * They stay while the row's "⋯" menu is open: the menu hangs under its button, and buttons
  * hiding when the pointer goes to the menu would move it.
  */
@@ -757,12 +757,12 @@ function HostRow({
       <Button
         size="icon-sm"
         variant="ghost"
-        className={ROW_ACTION}
+        className={cn(ROW_ACTION, "pointer-coarse:inline-flex")}
         aria-label={`Open console on ${host.name}`}
         title="Open console"
         onClick={connect}
       >
-        <SquareTerminal />
+        <Terminal />
       </Button>
     </div>
   );

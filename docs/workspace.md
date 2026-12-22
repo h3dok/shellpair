@@ -26,14 +26,15 @@ Details moved out of `AGENTS.md` (read when working in this area).
   own under the tabs, with the list of panes taking the room the buttons leave.
   A tab's icon says what it holds (`tabKind`, from its panes in the store): a terminal, terminals,
   a note, a file, a file browser, the chat alone, or a grid for a mix; the snippets do not count.
-  Its tooltip lists the panes ("2 terminals, chat").
+  Its tooltip lists the panes ("2 terminals, chat"). While the agent works the icon is its blinking
+  mint cursor, while it waits for an answer a still amber one (the session's `state`/`run` events).
 - **User menu** (`workspace/user-menu.tsx`, the last row of the sidebar; the header row of the
   sidebar picks its view): **Settings**, then the per-device look of
   the app, kept in localStorage like the workspace: **Theme** (`lib/theme.ts`) and three text sizes,
   each `-  13px  +` within 11-15px, by default 14 for the text and 13 for the terminals and the
   editor (`lib/font-size.ts`): **Text size** of the interface, **Terminal** and **Editor**; last **Sign out** (with its confirmation).
   Beside the name, always in sight (`workspace/update-button.tsx`): an icon that checks for a newer release, or
-  "Update to vX.Y.Z" while there is one (`docs/deploy.md`); neither in the dev stack, which has no version. The interface
+  an amber "Update" (the version in its tooltip and popover) while there is one (`docs/deploy.md`); neither in the dev stack, which has no version. The interface
   size is the CSS variable `--app-font-size` that `text-sm` reads (`text-xs` is one px less) and the
   file trees take through `--trees-font-size-override` (`globals.css`; the shadcn fields, 16px on
   a small screen by their own classes, take it there too, and `maximumScale: 1` in the viewport of
@@ -85,7 +86,15 @@ Details moved out of `AGENTS.md` (read when working in this area).
   the tab (the session bar's **Agent** closes it). A terminal always has its header: the "No agent"
   switch, **SFTP** (one more file browser, on that terminal's host), search, one more terminal,
   close.
-  Only two backgrounds exist: the sidebar's and `--background`.
+  Only two backgrounds exist: the canvas (`--sidebar`: the sidebar, the top bar, the tab bar, the gaps)
+  and `--background`, the panes: tiles on the canvas, `--tile-gap` apart (`start`/`size` in
+  `terminals.tsx`; no gap and no frame at the sides on a phone).
+- **Colours ("Pair")** (`globals.css`): the operator is amber (`--you`), the agent is mint (`--agent`),
+  and these two say only who acts: the operator's messages, the marked terminal header and the
+  cursor are amber, the agent's header, "Thinking" and its running command are mint, and the
+  terminal cursor turns mint while that command runs (`terminalTheme`). `--primary` is amber: a
+  button is the operator acting. Do not use them for a state (online is green) or as decoration.
+  The mark (`components/logo.tsx`, `app/icon.svg`, `app/favicon.ico`) is the two cursors.
 - **Giving things to the agent** (`SessionChat`): the row above the composer lists what the agent
   has; the field itself holds only what the operator types or pastes. Dropped on the composer:
   a host from the sidebar joins the session without a terminal, a folder brings every host in it
@@ -158,8 +167,8 @@ Details moved out of `AGENTS.md` (read when working in this area).
   workspace store, per tab, not persisted, so it is off after a reload): what is typed or pasted in
   one terminal of the tab goes to every terminal of it, the extra ones and other hosts included.
   It is done in the browser: `TerminalView` keeps the mounted terminals of each tab in `mounted`
-  and `onData` calls each one's `type`. While it is on, every terminal shows a red "Typing in all
-  terminals" badge in its tile header (only the icon in a narrow tile). The agent's commands are not affected.
+  and `onData` calls each one's `type`. While it is on, every terminal shows a red "All" badge beside
+  the name in its tile header (its tooltip explains it). The agent's commands are not affected.
 - **Snippets** (`snippets/snippets-pane.tsx`, `lib/snippets.ts`): the operator's ready commands
   and scripts, for work without the agent. They are notes under `snippets/` (made by
   `Store.ensure`, edited under Notes → Snippets in the sidebar; the agent sees them like any

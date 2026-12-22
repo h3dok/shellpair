@@ -30,6 +30,8 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
+      - name: The changelog has this version
+        run: grep -qxF "## $TAG" CHANGELOG.md
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       # BuildKit in a container pushes the image itself: `docker push` to ghcr.io ends in "unknown
       # blob" again and again. A second try repeats only the upload, the layers are cached.
@@ -69,4 +71,7 @@ jobs:
       - name: The release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "$TAG" shellpair.tar.gz --verify-tag --generate-notes
+        # Its text is the version's section of the changelog.
+        run: |
+          awk -v tag="## $TAG" '/^## /{on = ($0 == tag); next} on' CHANGELOG.md >notes.md
+          gh release create "$TAG" shellpair.tar.gz --verify-tag --notes-file notes.md

@@ -26,22 +26,22 @@ export const mermaidPlugin: DiagramPlugin = {
 // not depend on the page. `background` is the page's `--background`, as in lib/terminal-theme.ts.
 const COLORS = {
   dark: {
-    background: "#171717",
-    node: "#242424",
-    nodeBorder: "#4a4a4a",
-    text: "#dedede",
-    line: "#6e6e6e",
-    group: "#1d1d1d",
-    groupBorder: "#363636",
+    background: "#1c1c1d",
+    node: "#2a2a29",
+    nodeBorder: "#52514e",
+    text: "#d8d7d4",
+    line: "#85847f",
+    group: "#202021",
+    groupBorder: "#3c3b39",
   },
   light: {
-    background: "#fafafa",
+    background: "#fbfbf9",
     node: "#ffffff",
-    nodeBorder: "#cfcfcf",
-    text: "#1f1f1f",
-    line: "#9a9a9a",
-    group: "#f3f3f3",
-    groupBorder: "#e0e0e0",
+    nodeBorder: "#cbcac6",
+    text: "#2a2a29",
+    line: "#96958f",
+    group: "#f4f3f0",
+    groupBorder: "#d8d7d4",
   },
 };
 

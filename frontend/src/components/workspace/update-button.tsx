@@ -3,6 +3,8 @@
 import { CircleArrowUp, RefreshCw } from "lucide-react";
 import { useState } from "react";
 
+import { cn } from "cn";
+
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -45,10 +47,18 @@ export function UpdateButton() {
     >
       {offered ? (
         <PopoverTrigger
-          render={<Button size="xs" variant={failed ? "destructive" : "secondary"} />}
+          render={
+            <Button
+              size="xs"
+              variant={failed ? "destructive" : "ghost"}
+              title={failed || running ? undefined : `Update to ${update.available}`}
+              // Amber: something for the operator to do. No fill: the name beside it has none either.
+              className={cn(!failed && "text-you hover:text-you aria-expanded:text-you")}
+            />
+          }
         >
           {running ? <Spinner /> : <CircleArrowUp />}
-          {running ? "Updating…" : failed ? "Update failed" : `Update to ${update.available}`}
+          {running ? "Updating…" : failed ? "Update failed" : "Update"}
         </PopoverTrigger>
       ) : (
         <PopoverTrigger

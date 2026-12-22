@@ -16,7 +16,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { COPIED_SHOWN_MS, CopiedNotice, copyText } from "@/components/workspace/copied-notice";
 import { terminalFont } from "@/lib/fonts";
 import { getFontSize, useFontSize } from "@/lib/font-size";
-import { TERMINAL_THEMES } from "@/lib/terminal-theme";
+import { TERMINAL_THEMES, terminalTheme } from "@/lib/terminal-theme";
 import { getResolvedTheme, useResolvedTheme } from "@/lib/theme";
 import { useWorkspace } from "@/lib/workspace-store";
 import { wsUrl } from "@/lib/ws";
@@ -320,11 +320,12 @@ export function TerminalView({ tabId, terminalId, title, autoFocus = true }: Pro
     if (containerRef.current && containerRef.current.offsetWidth > 0) fitRef.current?.fit();
   }, [fontSize]);
 
-  // Follow the app theme live; the terminal itself is never recreated for this.
+  const agentTyping = agentCommand !== null;
+  // Follow the app theme live, and whose turn it is by the cursor's colour; the terminal itself is never recreated for this.
   const resolved = useResolvedTheme();
   useEffect(() => {
-    if (termRef.current) termRef.current.options.theme = TERMINAL_THEMES[resolved];
-  }, [resolved]);
+    if (termRef.current) termRef.current.options.theme = terminalTheme(resolved, agentTyping);
+  }, [resolved, agentTyping]);
 
   return (
     <div className="relative h-full w-full">
@@ -358,7 +359,7 @@ export function TerminalView({ tabId, terminalId, title, autoFocus = true }: Pro
             variant="secondary"
             role="status"
             title={`${agentCommand}\n\nCtrl+C in the terminal interrupts it.`}
-            className="max-w-full gap-1.5"
+            className="max-w-full gap-1.5 border-agent/40 bg-background text-agent"
           >
             <Spinner />
             <span className="truncate">Agent: {agentCommand.split("\n")[0]}</span>

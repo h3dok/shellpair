@@ -18,7 +18,8 @@
   uses its `dev` stage, the dependencies only), so a new container answers within seconds of its
   start and an update leaves the page down only for that.
 - **Releases** are git tags `vX.Y.Z` (any other tag, such as `v0.2.0-beta`, is ignored); commits on `main`
-  reach no instance. To release: `git tag v0.2.0 && git push origin v0.2.0`, nothing by hand on
+  reach no instance. To release: rename "Unreleased" in `CHANGELOG.md` to the version (its section is the text of the
+  GitHub release; without it the build stops), commit, then `git tag v0.2.0 && git push origin v0.2.0`, nothing by hand on
   GitHub. `.github/workflows/release.yml` builds `ghcr.io/h3dok/shellpair-backend` and `-frontend`
   for amd64 and arm64 and, once both are there, makes the GitHub release (the text behind "What is
   new", edit it there) with `shellpair.tar.gz`: `docker-compose.yml` with the version in place of

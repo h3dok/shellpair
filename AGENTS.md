@@ -140,5 +140,7 @@ Read the one that matches what you change; each is the full description of that 
   a missed click would lose what was typed. Esc, Cancel and the × close them.
 - No `window.confirm`: a yes/no question goes through `askConfirm` (`lib/confirm.ts`), the app's dialog.
 - Tests drive the agent with a scripted `FunctionModel` (`tests/test_agent.py`), no LLM calls.
+- A change the user of an instance notices gets a line under "Unreleased" in `CHANGELOG.md`, in
+  plain words; it becomes the text of the GitHub release.
 - When you change an area, update its `docs/` file in the same change; keep `AGENTS.md` to
   invariants and pointers.

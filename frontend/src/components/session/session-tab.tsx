@@ -148,8 +148,8 @@ export function SessionTab({ tab }: { tab: TabState }) {
                     title="Drag to move the agent chat"
                     className="cursor-grab"
                   >
-                    <Bot className="shrink-0" />
-                    <span className="flex-1">Agent</span>
+                    <Bot className="shrink-0 text-agent" />
+                    <span className="flex-1 text-agent">Agent</span>
                     <Button
                       size="icon-sm"
                       variant="ghost"

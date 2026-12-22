@@ -2,21 +2,23 @@ import type { ITheme } from "@xterm/xterm";
 
 import type { ResolvedTheme } from "@/lib/theme";
 
-/** xterm palettes per app theme. The dark one keeps xterm's default ANSI colors. */
+/** xterm palettes per app theme. The dark one keeps xterm's default ANSI colors:
+ * others looked unfamiliar. The cursor is the operator's colour (`--you`). */
 export const TERMINAL_THEMES: Record<ResolvedTheme, ITheme> = {
   // The backgrounds are the page's `--background` (globals.css) as hex. `overviewRulerBorder` is
   // the line xterm draws next to its scrollbar: same as the background, so it is invisible.
   dark: {
-    background: "#171717",
-    overviewRulerBorder: "#171717",
+    background: "#1c1c1d",
+    overviewRulerBorder: "#1c1c1d",
     foreground: "#d4d4d4",
-    cursor: "#d4d4d4",
+    cursor: "#ffb454",
+    cursorAccent: "#1c1c1d",
   },
   light: {
-    background: "#fafafa",
-    overviewRulerBorder: "#fafafa",
+    background: "#fbfbf9",
+    overviewRulerBorder: "#fbfbf9",
     foreground: "#1f2328",
-    cursor: "#1f2328",
+    cursor: "#b86e00",
     cursorAccent: "#ffffff",
     selectionBackground: "#b6d6fd",
     selectionInactiveBackground: "#dde4eb",
@@ -38,3 +40,11 @@ export const TERMINAL_THEMES: Record<ResolvedTheme, ITheme> = {
     brightWhite: "#8c959f",
   },
 };
+
+/** The cursor while the agent's command runs in the terminal: its colour (`--agent`). */
+const AGENT_CURSOR: Record<ResolvedTheme, string> = { dark: "#7fd6c2", light: "#0b7a68" };
+
+export function terminalTheme(theme: ResolvedTheme, agentTyping: boolean): ITheme {
+  const colors = TERMINAL_THEMES[theme];
+  return agentTyping ? { ...colors, cursor: AGENT_CURSOR[theme] } : colors;
+}

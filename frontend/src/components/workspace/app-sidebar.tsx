@@ -48,8 +48,8 @@ export function AppSidebar() {
   useReloadAfterUpdate();
 
   return (
-    <Sidebar>
-      <div className="flex h-8 shrink-0 items-center justify-between border-b px-0.5">
+    <Sidebar className="border-r-0!">
+      <div className="flex h-8 shrink-0 items-center justify-between px-0.5">
         <SidebarTrigger size="icon-sm" />
         <Tabs value={view} onValueChange={(v) => setView(v as typeof view)}>
           <TabsList className="group-data-horizontal/tabs:h-6 p-px">
@@ -83,7 +83,7 @@ export function AppSidebar() {
       </div>
       {view === "notes" && <NotesPanel />}
       {view === "history" && <SessionHistory />}
-      <SidebarFooter className="border-t">
+      <SidebarFooter>
         <LayoutList />
         <UserMenu />
       </SidebarFooter>

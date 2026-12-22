@@ -4,6 +4,7 @@ import { FileTree, useFileTree } from "@pierre/trees/react";
 import { type CSSProperties, type Ref, useEffect, useImperativeHandle, useRef } from "react";
 
 import type { FileNode } from "@/lib/agent-files";
+import { TREE_CSS } from "@/lib/tree-css";
 
 export type TreePick = { path: string; dir: boolean };
 
@@ -136,6 +137,7 @@ export function WorkspaceTree({
   };
 
   const { model } = useFileTree({
+    unsafeCSS: TREE_CSS,
     paths,
     initialExpansion: "open",
     flattenEmptyDirectories: false, // a folder with one folder in it keeps its own row

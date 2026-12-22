@@ -326,7 +326,7 @@ function UserTurn({ message, onReuse }: { message: UIMessage; onReuse: (text: st
           </div>
         )}
         {text && (
-          <Bubble align="end" variant="muted" className="max-w-[90%]">
+          <Bubble align="end" variant="muted" className="max-w-[90%] *:data-[slot=bubble-content]:bg-you/15">
             <BubbleContent className="whitespace-pre-wrap">{text}</BubbleContent>
           </Bubble>
         )}
@@ -901,7 +901,7 @@ export function SessionChat({ session, onHostActivity }: Props) {
           <div className="h-full overflow-y-auto">
             <Empty className="min-h-full">
               <EmptyHeader>
-                <EmptyMedia variant="icon">
+                <EmptyMedia variant="icon" className="bg-agent/15 text-agent">
                   <BotIcon />
                 </EmptyMedia>
                 <EmptyTitle>What should I do?</EmptyTitle>
@@ -955,7 +955,7 @@ export function SessionChat({ session, onHostActivity }: Props) {
                   <MessageScrollerItem key={item.key} messageId={item.key}>
                     <Message align="end">
                       <MessageContent className="gap-1">
-                        <Bubble align="end" variant="muted" className="max-w-[90%] opacity-60">
+                        <Bubble align="end" variant="muted" className="max-w-[90%] *:data-[slot=bubble-content]:bg-you/15 opacity-60">
                           <BubbleContent className="whitespace-pre-wrap">
                             {splitAttachedNotes(item.text).text}
                           </BubbleContent>
@@ -973,7 +973,7 @@ export function SessionChat({ session, onHostActivity }: Props) {
                   <MessageScrollerItem messageId="thinking">
                     <Trace role="status" aria-live="polite" className={TRACE_SMALL}>
                       <TraceLine status="running">
-                        <TraceIcon>
+                        <TraceIcon className="text-agent">
                           <Spinner />
                         </TraceIcon>
                         <TraceTitle>Thinking</TraceTitle>

@@ -14,6 +14,7 @@ import {
   sftpError,
   sftpPost,
 } from "@/lib/sftp";
+import { TREE_CSS } from "@/lib/tree-css";
 
 export type SftpStatus = { text: string; error?: boolean };
 
@@ -239,6 +240,7 @@ export function SftpTree({
   };
 
   const { model } = useFileTree({
+    unsafeCSS: TREE_CSS,
     paths: [...initial],
     initialExpansion: "closed",
     flattenEmptyDirectories: false, // a folder with one folder in it keeps its own row

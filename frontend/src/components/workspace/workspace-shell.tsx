@@ -21,7 +21,7 @@ export function WorkspaceShell() {
       style={{ "--sidebar-width": `${sidebarWidth ?? SIDEBAR_DEFAULT}px` } as React.CSSProperties}
     >
       <AppSidebar />
-      <SidebarInset className="min-h-0 min-w-0">
+      <SidebarInset className="min-h-0 min-w-0 bg-sidebar">
         <TabArea />
       </SidebarInset>
       <SaveLayoutDialog />

@@ -15,18 +15,20 @@ import {
   Terminal,
   X,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/inventory/dialogs";
 import { SessionBar, SessionTab, sessionLabel } from "@/components/session/session-tab";
+import { Logo } from "@/components/logo";
 import { SettingsTab } from "@/components/settings/settings-tab";
 import { fileName } from "@/components/sftp/file-tab";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { TopBar } from "@/components/workspace/top-bar";
-import { useSession } from "@/lib/agent";
+import { type RunState, useSession } from "@/lib/agent";
 import { askConfirm } from "@/lib/confirm";
 import { closeSessionTab } from "@/lib/panes";
+import { useSessionEvents } from "@/lib/session-events";
 import { useSessionTabs } from "@/lib/sessions";
 import {
   SETTINGS_TAB,
@@ -36,12 +38,12 @@ import {
 } from "@/lib/workspace-store";
 import { cn } from "cn";
 
-/** A tab is a plain block as tall as the bar: no padding around it, no rounding; the one in front is filled. */
+/** A tab is a small tile on the canvas; the one in front has the background of the panes. */
 const tabClass = (active: boolean) =>
   cn(
-    "flex h-full max-w-52 shrink-0 cursor-pointer items-center gap-1.5 border-r pr-0 pl-2 text-xs",
+    "flex h-7 max-w-52 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-transparent pr-0 pl-2 text-xs",
     active
-      ? "bg-muted text-foreground"
+      ? "border-border bg-background text-foreground"
       : "text-muted-foreground hover:text-foreground",
   );
 
@@ -68,13 +70,13 @@ export function TabArea() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <TopBar />
-      <div className="flex h-8 shrink-0 items-stretch border-b">
+      <div className="flex h-8 shrink-0 items-stretch">
         <div
           ref={strip}
           role="tablist"
           aria-label="Open tabs"
           // No scrollbar: the strip moves by itself (see `useEdgeScroll`).
-          className="flex min-w-0 flex-1 items-stretch scrollbar-none overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 flex-1 items-center gap-1 px-(--tile-gap) scrollbar-none overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {tabs.map((tab) => (
             <TabHeader
@@ -91,7 +93,7 @@ export function TabArea() {
             aria-label="New tab"
             title="New tab with the agent (add hosts, notes and files to it)"
             // After the last tab; with more tabs than fit it stays at the end of the strip.
-            className="sticky right-0 z-10 shrink-0 self-center bg-background px-1"
+            className="sticky right-0 z-10 shrink-0 self-center bg-sidebar px-1"
             onClick={newTab}
           >
             <Plus />
@@ -103,7 +105,7 @@ export function TabArea() {
       </div>
       {/* A small screen has no room for both on one row: the tab's controls get a row of their own. */}
       {activeTab && sidebar.isMobile && (
-        <div className="flex h-8 shrink-0 items-stretch border-b empty:hidden">
+        <div className="flex h-8 shrink-0 items-stretch empty:hidden">
           <SessionBar tab={activeTab} className="flex-1 border-l-0" />
         </div>
       )}
@@ -125,13 +127,17 @@ export function TabArea() {
             role="tabpanel"
             id={`panel-${SETTINGS_TAB}`}
             aria-labelledby={`tab-${SETTINGS_TAB}`}
-            className={cn("absolute inset-0", activeId !== SETTINGS_TAB && "hidden")}
+            className={cn(
+              "absolute inset-x-(--tile-gap) top-[calc(var(--tile-gap)/2)] bottom-(--tile-gap) overflow-hidden border bg-background max-md:border-x-0 md:rounded-lg",
+              activeId !== SETTINGS_TAB && "hidden",
+            )}
           >
             <SettingsTab />
           </div>
         )}
         {tabs.length === 0 && !settingsOpen && (
           <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center text-sm text-muted-foreground">
+            <Logo className="size-10" />
             <p>Open a console from a host in the sidebar, or open a tab with the agent.</p>
             <div className="flex gap-2">
               <Button size="sm" variant="outline" onClick={newTab}>
@@ -344,12 +350,19 @@ function TabHeader({
   // Text in a file pane that is not saved would be lost with the tab.
   const unsaved = useWorkspace((s) => (tab.files ?? []).some((id) => s.dirtyFiles[id]));
   const { icon: Icon, what } = tabKind(tab);
+  const [run, setRun] = useState<RunState | null>(null);
+  useSessionEvents(tab.id, (event) => {
+    if (event.type === "state") setRun(event.run_state);
+    else if (event.type === "run") setRun(event.state);
+  });
+  const turn =
+    run === "running" ? "the agent is working" : run === "waiting" ? "the agent waits for you" : null;
 
   return (
     <div
       role="tab"
       id={`tab-${tab.id}`}
-      title={`${label}: ${what}`}
+      title={`${label}: ${what}${turn ? `; ${turn}` : ""}`}
       aria-selected={active}
       aria-controls={`panel-${tab.id}`}
       tabIndex={active ? 0 : -1}
@@ -359,7 +372,20 @@ function TabHeader({
         if (e.key === "Enter" || e.key === " ") setActive(tab.id);
       }}
     >
-      <Icon className="size-4 shrink-0" aria-hidden />
+      {turn ? (
+        // Whose turn it is, in place of the icon: the agent's cursor blinks while it works, the
+        // operator's stands still while the agent waits for an answer.
+        <span role="img" aria-label={turn} className="flex size-4 shrink-0 items-center justify-center">
+          <span
+            className={cn(
+              "h-3.5 w-1.75 rounded-[1px]",
+              run === "running" ? "bg-agent motion-safe:animate-cursor" : "bg-you",
+            )}
+          />
+        </span>
+      ) : (
+        <Icon className="size-4 shrink-0" aria-hidden />
+      )}
       <span className="truncate">{label}</span>
       <Button
         type="button"

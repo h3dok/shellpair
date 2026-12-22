@@ -153,6 +153,9 @@ function edgeOf(area: Element | null, x: number, y: number): Side | null {
 }
 
 const percent = (v: number) => `${v * 100}%`;
+/** A tile leaves half of the gap free on each of its sides. */
+const start = (v: number) => `calc(${percent(v)} + var(--tile-gap) / 2)`;
+const size = (v: number) => `calc(${percent(v)} - var(--tile-gap))`;
 
 /**
  * The leaves of a tab's tree that take no room now: the closed chat, and the "nothing open"
@@ -323,7 +326,11 @@ export function SessionPanes({
 
       <div
         ref={areaRef}
-        className={cn("relative min-h-0 flex-1", dragLayout && "select-none")}
+        // With the half gap each tile leaves around itself: a whole one at the sides and below.
+        className={cn(
+          "relative mx-[calc(var(--tile-gap)/2)] mb-[calc(var(--tile-gap)/2)] min-h-0 flex-1",
+          dragLayout && "select-none",
+        )}
         onDragOver={(e) => {
           if (carriesNote(e)) setEdge(edgeOf(e.currentTarget, e.clientX, e.clientY));
         }}
@@ -600,14 +607,12 @@ function Pane({
       }}
       onDrop={noteDrop}
       className={cn(
-        "absolute flex min-h-0 min-w-0 flex-col overflow-hidden bg-background",
+        "absolute flex min-h-0 min-w-0 flex-col overflow-hidden border bg-background max-md:border-x-0 md:rounded-lg",
         !rect && "hidden",
-        rect && rect.x > 0.001 && "border-l",
-        rect && rect.y > 0.001 && "border-t",
       )}
       style={
         rect
-          ? { left: percent(rect.x), top: percent(rect.y), width: percent(rect.w), height: percent(rect.h) }
+          ? { left: start(rect.x), top: start(rect.y), width: size(rect.w), height: size(rect.h) }
           : undefined
       }
       onFocusCapture={onFocusCapture}
@@ -820,7 +825,7 @@ function Tile({
           className={cn(
             movable && "cursor-grab",
             active
-              ? "text-foreground shadow-[inset_0_-1px_0_var(--muted-foreground)]"
+              ? "text-foreground shadow-[inset_0_-1px_0_var(--you)]"
               : "text-muted-foreground",
           )}
           onClick={onActivate}
@@ -828,15 +833,14 @@ function Tile({
           <Terminal className="shrink-0" />
           <span className="truncate">{name}</span>
           {typingInAll && (
-            // In a narrow tile the badge gives way before the name does, down to its icon.
             <Badge
               variant="destructive"
               role="status"
+              aria-label="Typing in all terminals"
               title="What you type here goes to every terminal of this tab. Turn it off in the session bar."
-              className="ml-auto min-w-7 shrink-[999] justify-start"
             >
               <Keyboard />
-              <span className="truncate">Typing in all terminals</span>
+              All
             </Badge>
           )}
           <span className="ml-auto" />

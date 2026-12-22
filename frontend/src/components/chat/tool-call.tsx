@@ -738,7 +738,7 @@ const plain = (content: string) => (
 
 /** A row of the question card: an option, or the operator's own answer. */
 const OPTION_ROW =
-  "flex items-center gap-2 rounded-md px-3 py-2 transition-colors hover:bg-muted/50 has-data-checked:bg-muted";
+  "flex items-center gap-2 rounded-md px-3 py-1 transition-colors hover:bg-muted/50 has-data-checked:bg-muted";
 
 type Option = { label: string; description?: string };
 // Options were plain strings at first: conversations stored then still open.
@@ -840,7 +840,7 @@ export function ToolQuestion({ part, onAnswer }: { part: ToolPart; onAnswer: (te
           ) : (
             <RadioGroupItem value={option.label} />
           )}
-          <span className="flex flex-col gap-1">
+          <span className="flex flex-col">
             {option.label}
             {option.description && (
               <span className="text-muted-foreground">{option.description}</span>
@@ -848,7 +848,7 @@ export function ToolQuestion({ part, onAnswer }: { part: ToolPart; onAnswer: (te
           </span>
         </Label>
       ))}
-      <div className={cn(OPTION_ROW, "py-0.5")}>
+      <div className={cn(OPTION_ROW, "py-0")}>
         {question.multiple ? (
           <Checkbox
             aria-label="Your own answer"
@@ -864,7 +864,7 @@ export function ToolQuestion({ part, onAnswer }: { part: ToolPart; onAnswer: (te
           onChange={(e) => write(e.target.value)}
           placeholder="Your own answer"
           aria-label="Your own answer"
-          className="border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
+          className="h-7 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
         />
       </div>
     </>
@@ -873,7 +873,7 @@ export function ToolQuestion({ part, onAnswer }: { part: ToolPart; onAnswer: (te
   return (
     <form
       aria-label="Questions from the agent"
-      className="flex shrink-0 flex-col gap-3 rounded-lg border p-3 text-sm"
+      className="flex shrink-0 flex-col gap-2 rounded-lg border px-3 py-2 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
         if (last) send();
@@ -913,16 +913,16 @@ export function ToolQuestion({ part, onAnswer }: { part: ToolPart; onAnswer: (te
           </>
         )}
       </div>
-      <div className="flex flex-col gap-1.5">
-        <p className="pb-1">
+      <div className="flex flex-col gap-1">
+        <p>
           {question.question}
           {question.multiple && <span className="text-muted-foreground"> (pick any)</span>}
         </p>
         {question.multiple ? (
-          <div className="flex flex-col gap-1.5">{rows}</div>
+          <div className="flex flex-col gap-0.5">{rows}</div>
         ) : (
           <RadioGroup
-            className="gap-1.5"
+            className="gap-0.5"
             value={typed ? OWN : (mine[0] ?? "")}
             // A choice is the whole answer: on to the next question (the last one waits for Send).
             onValueChange={(value) => {
