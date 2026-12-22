@@ -3,7 +3,7 @@
 What a new version changes for the person who uses it. The section of a version is the text of its
 GitHub release.
 
-## Unreleased
+## v0.1.5
 
 - Fixed: `install.sh` stopped after its questions when your user is not in the `docker` group. It and
   `upgrade.sh` now go on with `sudo`.
