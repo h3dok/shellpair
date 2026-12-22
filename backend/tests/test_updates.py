@@ -37,6 +37,7 @@ def folder(tmp_path, settings, monkeypatch):
 def test_requires_login(client, db):
     assert client.get("/api/update/").status_code == 403
     assert client.post("/api/update/").status_code == 403
+    assert client.post("/api/update/check/").status_code == 403
 
 
 def test_a_newer_release_is_offered(admin_client, folder):
@@ -71,6 +72,25 @@ def test_a_failed_check_is_quiet_and_not_repeated_at_once(admin_client, folder, 
     assert admin_client.get("/api/update/").json()["available"] == ""
     admin_client.get("/api/update/")
     assert len(calls) == 1
+
+
+def test_a_check_on_demand_does_not_wait(admin_client, folder, monkeypatch):
+    assert admin_client.get("/api/update/").json()["available"] == "v0.10.0"
+    monkeypatch.setattr(updates.httpx, "head", released("/releases/tag/v0.12.0"))
+    assert admin_client.get("/api/update/").json()["available"] == "v0.10.0"
+    assert admin_client.post("/api/update/check/").json()["available"] == "v0.12.0"
+    assert admin_client.get("/api/update/").json()["available"] == "v0.12.0"
+
+
+def test_a_failed_check_on_demand_says_so(admin_client, folder, monkeypatch):
+    admin_client.get("/api/update/")
+
+    def fail(url, **kwargs):
+        raise httpx.ConnectError("no route")
+
+    monkeypatch.setattr(updates.httpx, "head", fail)
+    assert admin_client.post("/api/update/check/").status_code == 502
+    assert admin_client.get("/api/update/").json()["available"] == "v0.10.0"
 
 
 def test_the_button_leaves_a_request(admin_client, folder):

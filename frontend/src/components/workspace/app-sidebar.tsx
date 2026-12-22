@@ -21,6 +21,7 @@ import { SidebarPanelHeader } from "@/components/workspace/panel-header";
 import { SidebarResizer } from "@/components/workspace/sidebar-resizer";
 import { UserMenu } from "@/components/workspace/user-menu";
 import { useGroups } from "@/lib/inventory";
+import { useReloadAfterUpdate } from "@/lib/update";
 import { useWorkspace } from "@/lib/workspace-store";
 import { cn } from "cn";
 
@@ -43,6 +44,8 @@ export function AppSidebar() {
   const setView = useWorkspace((s) => s.setSidebarView);
   const setGroup = useWorkspace((s) => s.setGroup);
   const [creating, setCreating] = useState(false);
+  // Here and not in the update button: on a small screen a closed sidebar unmounts its content.
+  useReloadAfterUpdate();
 
   return (
     <Sidebar>

@@ -63,7 +63,7 @@ curl -fsSL https://github.com/h3dok/shellpair/releases/latest/download/shellpair
 ```
 
 The script asks for the address, who may open it and your time zone, then downloads the
-images, starts everything and creates your user. Open the address in the browser, and add a model in **Settings → Models** if you
+images and starts everything. Open the address in the browser, create your user, and add a model in **Settings → Models** if you
 want the agent.
 
 Firewall, certificates, updates and backups: [`docs/install.md`](docs/install.md).

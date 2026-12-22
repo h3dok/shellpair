@@ -10,6 +10,7 @@ urlpatterns = [
     path("auth/logout/", views.logout_view, name="auth-logout"),
     path("auth/me/", views.me, name="auth-me"),
     path("update/", updates.update, name="update"),
+    path("update/check/", updates.check, name="update-check"),
     path("inventory/", include("apps.inventory.urls")),
     path("agent/", include("apps.agent.urls")),
     path("sftp/", include("apps.terminals.urls")),

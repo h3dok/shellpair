@@ -42,7 +42,7 @@ performs tasks on the same hosts through backend-provided tools (it never sees c
   Sensitive files, overwriting copies and `request_host` go through Pydantic AI approval (`ApprovalRequired`).
 - One installation is one user: nothing has an owner (inventory, credentials, SSH keys, notes,
   sessions, settings), and every endpoint only requires a login.
-- The user is created by `./install.sh` (`createsuperuser`) or in the browser: `/setup` (`POST /api/auth/setup/`, `config/views.py`)
+- The user is created in the browser, on the first visit, or by `./install.sh` if the operator says so (`createsuperuser`): `/setup` (`POST /api/auth/setup/`, `config/views.py`)
   works only while there are no users, then returns 404; it makes a superuser and logs them in.
   There is no token, no public registration and no Django admin. Not for an
   instance exposed to the internet without `SHELLPAIR_ALLOW_FROM` set to the operator's addresses.
@@ -64,7 +64,7 @@ docker compose exec frontend pnpm exec tsc --noEmit
 `./dev.sh` starts the dev stack in the background (`docker compose up -d --build`, the dev file even without `COMPOSE_FILE`).
 A real instance is updated to the newest release (git tag `vX.Y.Z`: CI builds the images and a small archive, no sources) with `./upgrade.sh` or the app's Update
 button, which only leaves a request for the host: the backend never gets the Docker socket (`docs/deploy.md`).
-A real instance is installed with `./install.sh` (secrets into `.env`, the stack, the user); `SHELLPAIR_ALLOW_FROM`
+A real instance is installed with `./install.sh` (secrets into `.env`, the stack, the user if wanted); `SHELLPAIR_ALLOW_FROM`
 (Caddy, `private_ranges` by default) is the list of addresses that may open it at all.
 
 Services: postgres, redis, migrate (one-shot), net (holds the network namespace that backend,

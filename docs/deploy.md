@@ -7,12 +7,13 @@
   `TIME_ZONE` and writes `.env` from `.env.example` (in a terminal only; under the address question it lists the server's own IPv4 addresses, without Docker's bridges); with `.env` it asks
   nothing. It generates the empty secrets (`DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`, the Fernet
   `SHELLPAIR_CREDENTIALS_KEY`; never replaced once set), stops while `SHELLPAIR_HOST` is empty,
-  runs `docker compose up -d`, creates the user with `createsuperuser` while there is none
+  runs `docker compose up -d`
   and, for an IP address or a local name, saves Caddy's root as `shellpair-root.crt`. It runs again
   safely and refuses the dev stack's `.env` (`COMPOSE_FILE`). The only settings a person sets are
   `SHELLPAIR_HOST`, `SHELLPAIR_ALLOW_FROM` and `TIME_ZONE`; `ALLOWED_HOSTS` and the CSRF origins
-  need nothing (compose sets the first, see `config/same_origin.py` for the second). A new
-  password: `manage.py changepassword`. To update: see "Updates" below.
+  need nothing (compose sets the first, see `config/same_origin.py` for the second). The user is created at
+  `/setup`, where the first visit leads, or in the console: while there is none, `install.sh` ends with
+  that link and the question whether to run `createsuperuser` (for a public address, or access only through a VPN). A new password: `manage.py changepassword`. To update: see "Updates" below.
   The frontend image has the app built in (`frontend/Dockerfile`, the last stage; the dev stack
   uses its `dev` stage, the dependencies only), so a new container answers within seconds of its
   start and an update leaves the page down only for that.
@@ -39,7 +40,8 @@
   others, and the rest of the checkout is unused.
 - **The Update button** (`config/updates.py`, `workspace/update-button.tsx`): `GET /api/update/` asks
   where `releases/latest` of the repository (`SHELLPAIR_REPO_URL`) leads at most every 3 hours; a
-  failed check is silent. `POST` leaves an empty `update/request/now`; systemd on the host
+  failed check is silent. `POST /api/update/check/` (the icon beside the user's name, where the button appears)
+  asks at once and answers 502 when that fails. `POST /api/update/` leaves an empty `update/request/now`; systemd on the host
   (`shellpair-update.path`, written by `install.sh`) sees it and runs `upgrade.sh --requested` as
   the user who ran `install.sh`, with its output in `update/log` and `running` / `done` / `failed` in
   `update/status`. The backend has no Docker socket, and its containers mount `update/` read-only

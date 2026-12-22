@@ -43,16 +43,19 @@ def _fetch_latest() -> Version | None:
     return tuple(map(int, release.groups())) if release else None
 
 
-def latest() -> Version | None:
-    """Asked at most once in CHECK_EVERY; a failed check keeps the last answer."""
+def latest(now: bool = False) -> Version | None:
+    """Asked at most once in CHECK_EVERY, or `now`, which raises if it fails; a failed check keeps
+    the last answer."""
     global _latest, _next_check
     with _lock:
-        if time.monotonic() >= _next_check:
+        if now or time.monotonic() >= _next_check:
             try:
                 _latest = _fetch_latest()
                 _next_check = time.monotonic() + CHECK_EVERY
             except httpx.HTTPError:
                 _next_check = time.monotonic() + RETRY_AFTER
+                if now:
+                    raise
         return _latest
 
 
@@ -119,3 +122,16 @@ def update(request: Request) -> Response:
         _request_file().touch()
         payload = _payload()
     return Response(payload, status.HTTP_202_ACCEPTED)
+
+
+@api_view(["POST"])
+def check(request: Request) -> Response:
+    """Ask for the newest release now ("Check for updates")."""
+    try:
+        latest(now=True)
+    except httpx.HTTPError:
+        return Response(
+            {"detail": "Could not check for updates. Try again later."},
+            status.HTTP_502_BAD_GATEWAY,
+        )
+    return Response(_payload())

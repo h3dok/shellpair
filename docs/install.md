@@ -27,7 +27,10 @@ Run it with `sudo` if your user is not in the `docker` group. It asks three thin
   change).
 - **Time zone**.
 
-Then it generates the secrets, downloads the images, starts everything and asks for the name and password of your user. `SHELLPAIR_CREDENTIALS_KEY` in `.env` encrypts the
+Then it generates the secrets, downloads the images and starts everything. At the end it shows the link where you
+create your user in the browser, and offers to create it in the console instead. Choose the console
+on a server with a public address, or when you cannot open ShellPair yet (access only through a
+VPN): until there is a user, anyone allowed to open ShellPair could create it. `SHELLPAIR_CREDENTIALS_KEY` in `.env` encrypts the
 stored logins, SSH keys and API keys: keep a copy of it with your backups.
 
 To change an answer later, edit `.env` and run `./install.sh` again.
@@ -74,7 +77,8 @@ reinstall); then install the new one and remove the old one from the browser.
 
 ## Update
 
-Press **Update** in the top bar: it appears when there is a new release (checked every few hours).
+Press **Update** at the bottom of the sidebar, beside your name: it appears when there is a new
+release (checked every few hours). Until then an icon is there that checks right away.
 Or, on the server:
 
 ```bash

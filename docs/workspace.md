@@ -15,8 +15,7 @@ Details moved out of `AGENTS.md` (read when working in this area).
   `sidebarWidth`, double click resets, dragged under ~120px it hides).
 - **Top bar** (`workspace/top-bar.tsx`), the first row of the content: the bookmarks (see
   "Bookmarks") and, on the right, the quick access, which does not depend on the tab in front:
-  "My keys" (the SSH keys by name, a click copies the public half, the button says "Copied" for a moment; "New key" at the bottom) and "Quick note" (a new draft);
-  before them "Update to vX.Y.Z" while there is a newer release (`docs/deploy.md`). On a small
+  "My keys" (the SSH keys by name, a click copies the public half, the button says "Copied" for a moment; "New key" at the bottom) and "Quick note" (a new draft). On a small
   screen (under 768px) "My keys" and "Quick note" are not shown. The
   controls of the tab itself are a row below, in the tab bar.
   It has the sidebar's background and buttons without a border, to read as the app's strip and not
@@ -32,7 +31,9 @@ Details moved out of `AGENTS.md` (read when working in this area).
   sidebar picks its view): **Settings**, then the per-device look of
   the app, kept in localStorage like the workspace: **Theme** (`lib/theme.ts`) and three text sizes,
   each `-  13px  +` within 11-15px, by default 14 for the text and 13 for the terminals and the
-  editor (`lib/font-size.ts`): **Text size** of the interface, **Terminal** and **Editor**; last **Sign out** (with its confirmation). The interface
+  editor (`lib/font-size.ts`): **Text size** of the interface, **Terminal** and **Editor**; last **Sign out** (with its confirmation).
+  Beside the name, always in sight (`workspace/update-button.tsx`): an icon that checks for a newer release, or
+  "Update to vX.Y.Z" while there is one (`docs/deploy.md`); neither in the dev stack, which has no version. The interface
   size is the CSS variable `--app-font-size` that `text-sm` reads (`text-xs` is one px less) and the
   file trees take through `--trees-font-size-override` (`globals.css`; the shadcn fields, 16px on
   a small screen by their own classes, take it there too, and `maximumScale: 1` in the viewport of

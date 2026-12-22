@@ -37,7 +37,7 @@ export default function SetupPage() {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Welcome to ShellPair</CardTitle>
-          <CardDescription>Create the first user. It will be the administrator.</CardDescription>
+          <CardDescription>Create your user. You will sign in to ShellPair with it.</CardDescription>
         </CardHeader>
         <CardContent>
           <form

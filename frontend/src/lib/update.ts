@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 
 import { api } from "@/lib/api";
 
@@ -39,4 +40,27 @@ export function useStartUpdate() {
     mutationFn: () => api<Update>("/update/", { method: "POST" }),
     onSuccess: (update) => qc.setQueryData(KEY, update),
   });
+}
+
+/** Ask for a newer release now, not at the backend's next check. */
+export function useCheckUpdate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<Update>("/update/check/", { method: "POST" }),
+    onSuccess: (update) => qc.setQueryData(KEY, update),
+  });
+}
+
+/** Reload the page once the new version answers. For a component that is always mounted. */
+export function useReloadAfterUpdate() {
+  const update = useUpdate().data;
+  const updatingFrom = useRef<string | null>(null);
+  useEffect(() => {
+    if (!update) return;
+    if (updatingFrom.current !== null && updatingFrom.current !== update.version) {
+      window.location.reload();
+    } else if (update.state === "running") {
+      updatingFrom.current = update.version;
+    }
+  }, [update]);
 }

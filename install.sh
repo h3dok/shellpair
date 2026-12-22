@@ -5,7 +5,7 @@
 #   2. the secrets in .env generated (kept once made)
 #   3. the images downloaded and everything started
 #   4. the "Update" button of the app connected to ./upgrade.sh (systemd; needs root or sudo)
-#   5. the user created, if there is none yet (asks for a name and a password)
+#   5. the user, if there is none yet: created in the browser, or here if you say so
 # Run it with sudo if this user is not in the docker group. Updates later: ./upgrade.sh
 set -e
 cd "$(dirname "$0")"
@@ -142,14 +142,6 @@ else
   echo "No Update button in the app: update with ./upgrade.sh."
 fi
 
-# The user: only while there is none (one installation is one user).
-if docker compose exec -T backend python manage.py shell --no-imports -c \
-  "import sys; from django.contrib.auth import get_user_model; sys.exit(get_user_model().objects.exists())"; then
-  echo
-  echo "Create the user of ShellPair:"
-  docker compose exec backend python manage.py createsuperuser --email ""
-fi
-
 echo
 echo "ShellPair: https://$host"
 echo "Open to: $(value SHELLPAIR_ALLOW_FROM)   (SHELLPAIR_ALLOW_FROM in .env)"
@@ -177,3 +169,19 @@ case $own_cert in
     fi
     ;;
 esac
+
+# The user, while there is none (one installation is one user). Last: all the rest is done if this
+# is interrupted. Here and not in the browser when nobody else may get to the page first, or when
+# it cannot be opened yet (a VPN still to be set up).
+if docker compose exec -T backend python manage.py shell --no-imports -c \
+  "import sys; from django.contrib.auth import get_user_model; sys.exit(get_user_model().objects.exists())"; then
+  echo
+  echo "There is no user yet. Create it in the browser: https://$host/setup"
+  if [ -t 0 ]; then
+    printf "Or create it here, in the console? [y/N]: "
+    read -r answer
+    case "$answer" in
+      [yY]*) docker compose exec backend python manage.py createsuperuser --email "" ;;
+    esac
+  fi
+fi

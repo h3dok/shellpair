@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/inventory/dialogs";
+import { UpdateButton } from "@/components/workspace/update-button";
 
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -54,7 +55,7 @@ const THEMES: { value: Theme; label: string; icon: React.ReactNode }[] = [
 /**
  * The user at the bottom of the sidebar (the "nav-user" pattern): settings, session history, the
  * per-device look of the app (theme, text size of the interface, the terminals and the editor)
- * and sign out.
+ * and sign out. Beside it, the updates.
  */
 export function UserMenu() {
   const router = useRouter();
@@ -68,7 +69,7 @@ export function UserMenu() {
   return (
     <>
     <SidebarMenu>
-      <SidebarMenuItem>
+      <SidebarMenuItem className="flex items-center gap-1">
         <DropdownMenu>
           <DropdownMenuTrigger render={<SidebarMenuButton className="data-popup-open:bg-sidebar-accent" />}>
             <CircleUser />
@@ -101,6 +102,7 @@ export function UserMenu() {
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
+        <UpdateButton />
       </SidebarMenuItem>
     </SidebarMenu>
     {signingOut && (

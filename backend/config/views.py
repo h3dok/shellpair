@@ -75,7 +75,7 @@ _setup_lock = threading.Lock()  # one backend worker, see AGENTS.md
 @api_view(["GET", "POST"])
 @permission_classes([AllowAny])
 def setup(request: Request) -> Response:
-    """Creates the first user from the web. Works only while there are no users at all."""
+    """Creates the user from the web. Works only while there is none."""
     User = get_user_model()
     if request.method == "GET":
         return Response({"needs_setup": not User.objects.exists()})

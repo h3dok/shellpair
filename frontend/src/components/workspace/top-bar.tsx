@@ -18,7 +18,6 @@ import {
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { BookmarksBar } from "@/components/workspace/bookmarks-bar";
 import { copyText } from "@/components/workspace/copied-notice";
-import { UpdateButton } from "@/components/workspace/update-button";
 import { errorText } from "@/lib/agent-files";
 import { type SshKey, useSshKeys } from "@/lib/inventory";
 import { useQuickNote } from "@/lib/notes";
@@ -44,7 +43,6 @@ export function TopBar() {
         aria-label="Quick access"
         className="flex h-full shrink-0 items-center gap-1 border-l px-1"
       >
-        <UpdateButton />
         {/* Of no use on a phone: no SSH client there to paste a key into, no room to write a note. */}
         {!sidebar.isMobile && (
           <>
