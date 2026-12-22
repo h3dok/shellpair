@@ -3,6 +3,11 @@
 What a new version changes for the person who uses it. The section of a version is the text of its
 GitHub release.
 
+## v0.1.6
+
+- A terminal shows the load of its host in the top right corner: CPU, memory and load average
+  (Linux hosts). CPU and memory turn yellow from 70% and red from 90%.
+
 ## v0.1.5
 
 - Fixed: `install.sh` stopped after its questions when your user is not in the `docker` group. It and

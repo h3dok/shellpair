@@ -158,6 +158,12 @@ Details moved out of `AGENTS.md` (read when working in this area).
   ("web-01 (2)"), which the agent can read (`read_terminal(terminal=2)`) but does not type into.
   `TerminalView` must not depend on `title` (a rename would reconnect the terminal). The
   persisted store is at version 2 (`migrate` keeps only which sessions are open).
+- **Host load** (`apps/terminals/load.py`, `LoadBadge` in `terminal/terminal-view.tsx`): CPU, memory
+  and load average over the top right corner of a terminal, yellow from 70%, red from 90%,
+  hidden while its search is open. One loop per SSH connection reads `/proc` every 5 seconds in a channel of its own, never
+  in the shared shell, while the connection has a terminal; its numbers go to the terminals of
+  that connection as `load` messages and are not stored. A host without `/proc` (a network device,
+  BSD) shows nothing. After an `ssh` typed in the terminal they are still those of the first host.
 - **Search in a terminal**: Ctrl+Shift+F in it (Ctrl+F is the shell's), or the magnifier in the
   tile header (`openTerminalSearch`). `TerminalSearch` in `terminal/terminal-view.tsx` on
   `@xterm/addon-search`: it looks from the end up as the text is typed, Enter = one match up,

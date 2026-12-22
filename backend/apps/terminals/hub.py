@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 
 import asyncssh
 
-from . import ssh
+from . import load, ssh
 from .shell import PROBE, Shell, TerminalError
 
 log = logging.getLogger(__name__)
@@ -30,8 +30,8 @@ def host_of(key: str) -> int:
     """The host of a terminal key: `"7"` and `"7:2"` are terminals on host 7."""
     return int(key.split(":")[0])
 
-# Events delivered to subscribers: ("data", bytes), ("exit", int | None) or
-# ("agent", {"state": "running" | "idle", "command": str}).
+# Events delivered to subscribers: ("data", bytes), ("exit", int | None),
+# ("agent", {"state": "running" | "idle", "command": str}) or ("load", dict | None), see `load.py`.
 Event = tuple[str, object]
 
 @dataclass
@@ -58,6 +58,7 @@ class TerminalSession:
     closed: bool = False
     exit_status: int | None = None
     last_used: float = field(default_factory=time.monotonic)
+    load: dict | None = None
     shell: Shell = field(init=False)
     _pump_task: asyncio.Task | None = None
     _setup_task: asyncio.Task | None = None
@@ -70,10 +71,17 @@ class TerminalSession:
         for q in self.subscribers:
             q.put_nowait(("agent", {"state": state, "command": command}))
 
+    def set_load(self, load: dict | None) -> None:
+        self.load = load
+        for q in self.subscribers:
+            q.put_nowait(("load", load))
+
     def attach(self) -> tuple[bytes, asyncio.Queue[Event]]:
         """Snapshot + subscribe atomically (no await in between)."""
         queue: asyncio.Queue[Event] = asyncio.Queue()
         self.subscribers.add(queue)
+        if self.load is not None and not self.closed:
+            queue.put_nowait(("load", self.load))
         if self.closed:
             queue.put_nowait(("exit", self.exit_status))
         elif (run := self.shell.run_state) is not None:
@@ -131,6 +139,8 @@ class SessionHub:
         # (session id, terminal key) -> its terminal. The backend owns them: a browser attaches.
         self.terminals: dict[tuple[str, str], TerminalSession] = {}
         self._open_locks: dict[tuple[str, str], asyncio.Lock] = {}
+        # The load monitor of each connection that has a terminal.
+        self._monitors: dict[asyncssh.SSHClientConnection, asyncio.Task] = {}
 
     def invalidate(self, host_id: int) -> None:
         """
@@ -212,10 +222,11 @@ class SessionHub:
     async def _setup(self, session: TerminalSession) -> None:
         """Find out what shell this is and teach it the marks the agent needs (see `shell.py`)."""
         try:
-            kind = ""
+            kind, posix = "", False
             with contextlib.suppress(Exception):
                 result = await asyncio.wait_for(session.conn.run(PROBE, check=False), 8)
-                if result.exit_status == 0:
+                posix = result.exit_status == 0
+                if posix:
                     kind = str(result.stdout or "").strip()
             if kind in ("bash", "zsh"):
                 await session.shell.install(kind)
@@ -225,6 +236,30 @@ class SessionHub:
             log.exception("terminal %s: shell integration failed", session.id)
         finally:
             session.shell.finish_setup()
+        # Not on a device CLI: the probe failed there.
+        if posix and session.conn not in self._monitors:
+            self._monitors[session.conn] = asyncio.create_task(self._monitor(session.conn))
+
+    async def _monitor(self, conn: asyncssh.SSHClientConnection) -> None:
+        """Tell the terminals of a connection the load of their host while there are any."""
+
+        def watching() -> list[TerminalSession]:
+            return [t for t in self.terminals.values() if t.conn is conn and not t.closed]
+
+        try:
+            async with contextlib.aclosing(load.samples(conn)) as samples:
+                async for sample in samples:
+                    terminals = watching()
+                    if not terminals:
+                        break
+                    for terminal in terminals:
+                        terminal.set_load(sample)
+        except (asyncssh.Error, OSError, ValueError) as e:
+            log.info("load monitor ended: %s", e)
+        finally:
+            del self._monitors[conn]
+            for terminal in watching():
+                terminal.set_load(None)
 
     def find(self, session_id: str, key: str) -> TerminalSession | None:
         found = self.terminals.get((session_id, key))

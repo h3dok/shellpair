@@ -33,10 +33,14 @@ type Props = {
   autoFocus?: boolean;
 };
 
+/** The load of the host: percent, percent, load average of a minute. */
+type HostLoad = { cpu: number; memory: number; load: number };
+
 type ServerMessage =
   | { type: "session"; host_id: number }
   | { type: "exit"; status: number | null; gone?: boolean }
   | { type: "agent"; state: "running" | "idle"; command: string }
+  | { type: "load"; load: HostLoad | null }
   | { type: "error"; message: string };
 
 /**
@@ -81,6 +85,7 @@ export function TerminalView({ tabId, terminalId, title, autoFocus = true }: Pro
   const [searchOpen, setSearchOpen] = useState(false);
   // The agent is typing a command into this very terminal: the operator sees it and may interrupt.
   const [agentCommand, setAgentCommand] = useState<string | null>(null);
+  const [load, setLoad] = useState<HostLoad | null>(null);
   // Selecting text with the mouse copies it; the notice says so for a moment.
   const [copied, setCopied] = useState(false);
   const autoFocusRef = useRef(autoFocus);
@@ -189,8 +194,11 @@ export function TerminalView({ tabId, terminalId, title, autoFocus = true }: Pro
               setAgentCommand(msg.state === "running" ? msg.command : null);
               // The agent types into this terminal: bring its sub-tab to the front (several hosts).
               if (msg.state === "running") store().setActiveTerminal(tabId, terminalId);
+            } else if (msg.type === "load") {
+              setLoad(msg.load);
             } else if (msg.type === "exit") {
               ended = true;
+              setLoad(null);
               setAgentCommand(null);
               term.writeln(
                 `\r\n\x1b[2m[${msg.gone ? "session no longer exists" : "session closed"}` +
@@ -204,6 +212,7 @@ export function TerminalView({ tabId, terminalId, title, autoFocus = true }: Pro
           };
           ws.onclose = () => {
             if (disposed || socket !== ws) return;
+            setLoad(null);
             // Backend restart / network blip: re-attach with backoff.
             const delay = Math.min(1000 * 2 ** retry++, 15000);
             retryTimer = setTimeout(connect, delay);
@@ -334,7 +343,7 @@ export function TerminalView({ tabId, terminalId, title, autoFocus = true }: Pro
         className="h-full w-full pb-2 pl-2"
         style={{ backgroundColor: TERMINAL_THEMES[resolved].background }}
       />
-      <div className="pointer-events-none absolute top-2 right-4 flex max-w-[60%] flex-col items-end gap-1">
+      <div className="pointer-events-none absolute top-2 right-2 flex max-w-[60%] flex-col items-end gap-1">
         {searchOpen && (
           <TerminalSearch
             find={(text, back, fresh) => {
@@ -354,6 +363,7 @@ export function TerminalView({ tabId, terminalId, title, autoFocus = true }: Pro
             }}
           />
         )}
+        {load && !searchOpen && <LoadBadge load={load} />}
         {agentCommand !== null && (
           <Badge
             variant="secondary"
@@ -368,6 +378,27 @@ export function TerminalView({ tabId, terminalId, title, autoFocus = true }: Pro
       </div>
       <CopiedNotice shown={copied} />
     </div>
+  );
+}
+
+/** The colour of a percent of CPU or memory: grey, yellow from 70, red from 90. */
+function loadColor(percent: number) {
+  if (percent >= 90) return "text-destructive";
+  if (percent >= 70) return "text-yellow-600 dark:text-yellow-300"; // not the operator's amber
+  return undefined;
+}
+
+/** The host's load over the terminal's corner; the text under it shows through. */
+function LoadBadge({ load }: { load: HostLoad }) {
+  return (
+    <Badge
+      variant="secondary"
+      className="max-w-full gap-2 bg-background/60 px-1 text-muted-foreground tabular-nums"
+    >
+      <span className={loadColor(load.cpu)}>CPU {load.cpu}%</span>
+      <span className={loadColor(load.memory)}>RAM {load.memory}%</span>
+      <span>load {load.load.toFixed(1)}</span>
+    </Badge>
   );
 }
 

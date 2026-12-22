@@ -17,6 +17,8 @@ server → client
   text  {"type": "exit", "status": null, "gone": true}     the tab has no such pane
   text  {"type": "agent", "state": "running" | "idle", "command": "..."}   the agent is typing a
                                                                   command into this terminal
+  text  {"type": "load", "load": {"cpu": 12, "memory": 41, "load": 0.8}}   the host's load, every
+                                  few seconds (percent, percent, load average); null: not known
   text  {"type": "error", "message": "..."}
   bytes terminal output
 """
@@ -93,6 +95,8 @@ class TerminalConsumer(AsyncWebsocketConsumer):
                 await self.send(bytes_data=payload)
             elif kind == "agent":
                 await self.send(json.dumps({"type": "agent", **payload}))
+            elif kind == "load":
+                await self.send(json.dumps({"type": "load", "load": payload}))
             else:
                 await self.send(json.dumps({"type": "exit", "status": payload}))
                 # The shell is over: free the socket, so Enter can attach to a new one.
