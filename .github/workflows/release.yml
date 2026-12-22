@@ -31,11 +31,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      # BuildKit in a container pushes the image itself: `docker push` to ghcr.io ends in "unknown
+      # blob" again and again. A second try repeats only the upload, the layers are cached.
       # The label ties the package to this repository; upgrade.sh removes old images by it.
       - run: |
-          docker build --label org.opencontainers.image.source=https://github.com/h3dok/shellpair \
-            -t "$IMAGE-${{ matrix.app }}:$TAG-${{ matrix.arch }}" "./${{ matrix.app }}"
-          docker push "$IMAGE-${{ matrix.app }}:$TAG-${{ matrix.arch }}"
+          docker buildx create --use --driver docker-container
+          build() {
+            docker buildx build --push --provenance=false \
+              --label org.opencontainers.image.source=https://github.com/h3dok/shellpair \
+              -t "$IMAGE-${{ matrix.app }}:$TAG-${{ matrix.arch }}" "./${{ matrix.app }}"
+          }
+          build || { sleep 15; build; }
 
   # Last, so that nobody is offered a release whose images are not there yet.
   release:
