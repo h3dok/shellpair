@@ -6,7 +6,7 @@
 #   3. the images downloaded and everything started
 #   4. the "Update" button of the app connected to ./upgrade.sh (systemd; needs root or sudo)
 #   5. the user, if there is none yet: created in the browser, or here if you say so
-# Run it with sudo if this user is not in the docker group. Updates later: ./upgrade.sh
+# It goes on with sudo if this user may not use Docker. Updates later: ./upgrade.sh
 set -e
 cd "$(dirname "$0")"
 
@@ -14,6 +14,14 @@ command -v docker >/dev/null || {
   echo "Docker is needed: https://docs.docker.com/engine/install/" >&2
   exit 1
 }
+# Before any question: may this user use Docker, and does it run?
+if ! docker ps >/dev/null 2>&1; then
+  if [ "$(id -u)" != 0 ]; then
+    echo "This user has no access to Docker: going on with sudo."
+    exec sudo ./install.sh
+  fi
+  docker ps >/dev/null # says what is wrong, and set -e ends here
+fi
 
 if grep -qs '^COMPOSE_FILE=.*dev' .env; then
   echo "This .env is the development stack's (COMPOSE_FILE): use ./dev.sh there." >&2

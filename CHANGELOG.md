@@ -3,6 +3,11 @@
 What a new version changes for the person who uses it. The section of a version is the text of its
 GitHub release.
 
+## Unreleased
+
+- Fixed: `install.sh` stopped after its questions when your user is not in the `docker` group. It and
+  `upgrade.sh` now go on with `sudo`.
+
 ## v0.1.4
 
 - New look: the panes are tiles on a graphite canvas. You are amber, the agent is mint, and the logo

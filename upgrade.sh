@@ -1,6 +1,6 @@
 #!/bin/sh
 # Update this instance to the newest release: its files and its images. Run it by hand
-# (with sudo if this user is not in the docker group), or press Update in the app: systemd then
+# (it goes on with sudo if this user may not use Docker), or press Update in the app: systemd then
 # runs it with --requested (see install.sh, backend/config/updates.py).
 set -e
 cd "$(dirname "$0")"
@@ -17,6 +17,10 @@ if [ "$1" = --requested ]; then
   trap 'if [ $? = 0 ]; then echo done; else echo failed; fi >update/status' EXIT
   rm -rf update/request/now # last: until `status` says running the app goes by this file
 else
+  if [ "$(id -u)" != 0 ] && ! docker ps >/dev/null 2>&1; then
+    echo "This user has no access to Docker: going on with sudo."
+    exec sudo ./upgrade.sh
+  fi
   rm -f update/status
 fi
 

@@ -17,7 +17,8 @@ curl -fsSL https://github.com/h3dok/shellpair/releases/latest/download/shellpair
 ./install.sh
 ```
 
-Run it with `sudo` if your user is not in the `docker` group. It asks three things and writes them to `.env`:
+If your user is not in the `docker` group, it goes on with `sudo` by itself (the `docker compose` commands
+below then need `sudo` too). It asks three things and writes them to `.env`:
 
 - **Address**: the domain or IP address you open ShellPair at. With a domain the certificate comes
   from Let's Encrypt and there is nothing more to do.
