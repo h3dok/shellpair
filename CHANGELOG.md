@@ -3,7 +3,7 @@
 What a new version changes for the person who uses it. The section of a version is the text of its
 GitHub release.
 
-## Unreleased
+## v0.1.7
 
 - A host or a folder with everything inside can be moved to another group: "Move to group" in its "⋯"
   menu.
