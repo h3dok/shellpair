@@ -1,8 +1,10 @@
-# ShellPair: `docker compose up -d --build` → https://$SHELLPAIR_HOST (Caddy on 443, port 80 redirects to it).
+# ShellPair: `docker compose up -d` → https://$SHELLPAIR_HOST (Caddy on 443, port 80 redirects to it).
 # The development stack, with mounted sources and hot reload, is docker-compose.dev.yml.
+# The images are built by .github/workflows/release.yml, which puts the version of the release in
+# place of `latest` in the copy of this file an instance gets.
 
 x-backend: &backend
-  build: ./backend
+  image: ghcr.io/h3dok/shellpair-backend:latest
   restart: unless-stopped
   env_file: .env
   environment:
@@ -114,10 +116,10 @@ services:
     <<: [*backend, *via-net]
 
   # In the shared namespace too, so a VPN peer that may open ShellPair finds the interface at
-  # ShellPair's VPN address. The image builds the app when it starts (the proxy to the backend is
-  # fixed at build time) and then runs `next start`.
+  # ShellPair's VPN address. The app is built into the image (`next start`), the proxy to the
+  # backend at BACKEND_URL with it.
   frontend:
-    build: ./frontend
+    image: ghcr.io/h3dok/shellpair-frontend:latest
     restart: unless-stopped
     network_mode: "service:net"
     environment:

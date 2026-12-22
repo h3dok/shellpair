@@ -1,7 +1,7 @@
 """
 Updates: which version runs, whether a newer release exists, and the "Update" button.
 
-A release is a git tag `vX.Y.Z`. The backend never updates anything itself (it has no access to
+A release is a GitHub release with the tag `vX.Y.Z` (.github/workflows/release.yml). The backend never updates anything itself (it has no access to
 Docker): it leaves an empty request file, systemd on the host sees it and runs `./upgrade.sh`,
 which picks the version on its own. `SHELLPAIR_UPDATE_DIR` is mounted read-only except `request/`,
 so nothing written here is read, or followed as a link, by the script that runs on the host.
@@ -29,17 +29,18 @@ LOG_LINES = 30
 
 Version = tuple[int, int, int]
 
-_TAG = re.compile(rb" refs/tags/v(\d+)\.(\d+)\.(\d+)(?=[\0\n^])")
+_RELEASE = re.compile(r"/releases/tag/v(\d+)\.(\d+)\.(\d+)$")
 _lock = threading.Lock()
 _latest: Version | None = None
 _next_check = 0.0
 
 
 def _fetch_latest() -> Version | None:
-    """The newest release: the tags git itself would list, the same request on any git server."""
-    url = settings.SHELLPAIR_REPO_URL + ".git/info/refs?service=git-upload-pack"
-    resp = httpx.get(url, timeout=5, follow_redirects=True).raise_for_status()
-    return max((tuple(map(int, tag)) for tag in _TAG.findall(resp.content)), default=None)
+    """The newest release: `releases/latest` redirects to its page (without one, to the list)."""
+    url = settings.SHELLPAIR_REPO_URL + "/releases/latest"
+    resp = httpx.head(url, timeout=5, follow_redirects=True).raise_for_status()
+    release = _RELEASE.search(resp.url.path)
+    return tuple(map(int, release.groups())) if release else None
 
 
 def latest() -> Version | None:
@@ -84,8 +85,8 @@ def _payload() -> dict:
     # Before the version, which the script writes first: an update that ends while `latest` waits
     # is still "running" here, and the page asks again. "Old version, idle" would stop it.
     state = _state()
-    # `git describe`, written by the scripts: `v0.2.0`, or `v0.2.0-3-gabc1234` for a commit after
-    # it. Empty in the dev stack, which is not updated from here.
+    # The release, written by the scripts (`v0.2.0-3-gabc1234`, a commit after it, by those from
+    # before the release archive). Empty in the dev stack, which is not updated from here.
     version = _read("version")
     tag = re.match(r"v(\d+)\.(\d+)\.(\d+)", version)
     current = tuple(map(int, tag.groups())) if tag else (0, 0, 0)
@@ -101,7 +102,7 @@ def _payload() -> dict:
         # install.sh leaves `button` once systemd watches for the request.
         "can_update": (settings.SHELLPAIR_UPDATE_DIR / "button").exists(),
         "state": state,
-        # git names the remote in its errors, with a token if the operator put one into the URL.
+        # The log of an older upgrade.sh may name the git remote, with a token in its URL.
         "log": re.sub(r"://[^/@\s]+@", "://", log),
         "running_agents": runs.running(),
     }

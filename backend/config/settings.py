@@ -128,7 +128,7 @@ SHELLPAIR_WORKSPACE_DIR = Path(env("SHELLPAIR_WORKSPACE_DIR", default=str(REPO_D
 # The users' notes (apps/notes): one folder per user, the file tree of the sidebar.
 SHELLPAIR_NOTES_DIR = Path(env("SHELLPAIR_NOTES_DIR", default=str(REPO_DIR / "notes")))
 
-# Updates (config/updates.py): where the releases (tags `vX.Y.Z`) are, and the folder shared with
+# Updates (config/updates.py): the GitHub repository with the releases, and the folder shared with
 # upgrade.sh on the host.
 SHELLPAIR_REPO_URL = env(
     "SHELLPAIR_REPO_URL", default="https://github.com/h3dok/shellpair"

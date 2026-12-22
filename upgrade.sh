@@ -1,9 +1,14 @@
 #!/bin/sh
-# Update this instance to the newest release (the tag vX.Y.Z) and rebuild it. Run it by hand
+# Update this instance to the newest release: its files and its images. Run it by hand
 # (with sudo if this user is not in the docker group), or press Update in the app: systemd then
 # runs it with --requested (see install.sh, backend/config/updates.py).
 set -e
 cd "$(dirname "$0")"
+
+if grep -qs '^COMPOSE_FILE=.*dev' .env; then
+  echo "This is the development stack (COMPOSE_FILE in .env): update it with git." >&2
+  exit 1
+fi
 mkdir -p update/request
 
 if [ "$1" = --requested ]; then
@@ -15,17 +20,26 @@ else
   rm -f update/status
 fi
 
-git fetch --tags --force
-release=$(git tag -l 'v*' | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
-if [ -z "$release" ]; then
-  git pull --ff-only # nothing released yet: the branch
-elif ! git merge-base --is-ancestor "$release" HEAD; then
-  git checkout --quiet "$release" # never back to a release older than what runs
+# The files of the newest release, next to the current ones until its images are here.
+rm -rf update/new
+mkdir update/new
+curl -fsSL -o update/new.tar.gz \
+  https://github.com/h3dok/shellpair/releases/latest/download/shellpair.tar.gz
+tar xzf update/new.tar.gz -C update/new
+rm update/new.tar.gz
+version=$(cat update/new/VERSION)
+current=$(cat update/version 2>/dev/null || true)
+if [ "$(printf '%s\n' "$current" "$version" | sort -V | tail -n 1)" != "$version" ]; then
+  echo "ShellPair $current is newer than the last release, $version."
+  exit 0
 fi
 
 # Everything that can fail goes first, while the old version still runs: the images, a dump of the
 # database (the last three are kept), its migrations.
-docker compose build
+docker compose --project-directory . -f update/new/docker-compose.yml pull migrate frontend
+# Moved, not copied over: the shell is still reading the old upgrade.sh.
+mv -f update/new/* update/new/.env.example .
+rmdir update/new
 docker compose up -d --wait postgres
 (umask 077 && docker compose exec -T postgres pg_dump -U shellpair shellpair \
   >"update/database-$(date +%Y%m%d-%H%M%S).sql")
@@ -35,10 +49,8 @@ docker compose run --rm -T migrate
 # Containers of services that are no longer in the compose file go too.
 docker compose up -d --remove-orphans
 
-# The Caddyfile is a bind mount: Caddy reads it only when it starts (the dev stack has no Caddy).
-if docker compose config --services | grep -qx caddy; then
-  docker compose up -d --no-deps --force-recreate caddy
-fi
+# The Caddyfile is a bind mount: Caddy reads it only when it starts.
+docker compose up -d --no-deps --force-recreate caddy
 
 tries=0
 until docker compose exec -T backend python -c \
@@ -50,9 +62,9 @@ until docker compose exec -T backend python -c \
   fi
   sleep 2
 done
-git describe --tags --match 'v*' --always >update/version
+cp VERSION update/version
 
-# The images the rebuild has just replaced.
-docker image prune -f
+# ShellPair's images of the versions before.
+docker image prune -af --filter label=org.opencontainers.image.source=https://github.com/h3dok/shellpair
 
 docker compose ps

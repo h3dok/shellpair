@@ -1,0 +1,66 @@
+# A pushed tag vX.Y.Z becomes a release: the images on ghcr.io, for amd64 and arm64, and then the
+# GitHub release with shellpair.tar.gz, the few files an instance needs (docs/deploy.md).
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/h3dok/shellpair
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        app: [backend, frontend]
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      # The label ties the package to this repository; upgrade.sh removes old images by it.
+      - run: |
+          docker build --label org.opencontainers.image.source=https://github.com/h3dok/shellpair \
+            -t "$IMAGE-${{ matrix.app }}:$TAG-${{ matrix.arch }}" "./${{ matrix.app }}"
+          docker push "$IMAGE-${{ matrix.app }}:$TAG-${{ matrix.arch }}"
+
+  # Last, so that nobody is offered a release whose images are not there yet.
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: One tag for both architectures
+        run: |
+          for app in backend frontend; do
+            docker buildx imagetools create -t "$IMAGE-$app:$TAG" -t "$IMAGE-$app:latest" \
+              "$IMAGE-$app:$TAG-amd64" "$IMAGE-$app:$TAG-arm64"
+          done
+      - name: The archive, with its compose file fixed to this version
+        run: |
+          sed -i -E "s|($IMAGE-[a-z]+):latest|\1:$TAG|" docker-compose.yml
+          test "$(grep -c "$IMAGE-[a-z]*:$TAG\$" docker-compose.yml)" = 2
+          echo "$TAG" >VERSION
+          tar czf shellpair.tar.gz --owner=0 --group=0 \
+            docker-compose.yml Caddyfile .env.example install.sh upgrade.sh VERSION
+      - name: The release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$TAG" shellpair.tar.gz --verify-tag --generate-notes

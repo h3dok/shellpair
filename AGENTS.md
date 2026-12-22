@@ -62,7 +62,7 @@ docker compose exec frontend pnpm lint
 docker compose exec frontend pnpm exec tsc --noEmit
 ```
 `./dev.sh` starts the dev stack in the background (`docker compose up -d --build`, the dev file even without `COMPOSE_FILE`).
-A real instance is updated to the newest release (git tag `vX.Y.Z`) with `./upgrade.sh` or the app's Update
+A real instance is updated to the newest release (git tag `vX.Y.Z`: CI builds the images and a small archive, no sources) with `./upgrade.sh` or the app's Update
 button, which only leaves a request for the host: the backend never gets the Docker socket (`docs/deploy.md`).
 A real instance is installed with `./install.sh` (secrets into `.env`, the stack, the user); `SHELLPAIR_ALLOW_FROM`
 (Caddy, `private_ranges` by default) is the list of addresses that may open it at all.

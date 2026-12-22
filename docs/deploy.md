@@ -7,36 +7,47 @@
   `TIME_ZONE` and writes `.env` from `.env.example` (in a terminal only; under the address question it lists the server's own IPv4 addresses, without Docker's bridges); with `.env` it asks
   nothing. It generates the empty secrets (`DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`, the Fernet
   `SHELLPAIR_CREDENTIALS_KEY`; never replaced once set), stops while `SHELLPAIR_HOST` is empty,
-  runs `docker compose up -d --build`, creates the user with `createsuperuser` while there is none
+  runs `docker compose up -d`, creates the user with `createsuperuser` while there is none
   and, for an IP address or a local name, saves Caddy's root as `shellpair-root.crt`. It runs again
   safely and refuses the dev stack's `.env` (`COMPOSE_FILE`). The only settings a person sets are
   `SHELLPAIR_HOST`, `SHELLPAIR_ALLOW_FROM` and `TIME_ZONE`; `ALLOWED_HOSTS` and the CSRF origins
   need nothing (compose sets the first, see `config/same_origin.py` for the second). A new
   password: `manage.py changepassword`. To update: see "Updates" below.
   The frontend image has the app built in (`frontend/Dockerfile`, the last stage; the dev stack
-  uses its `dev` stage, the dependencies only): the build is the slow part of `--build`, and a new
-  container answers within seconds of its start, so an update leaves the page down only for that.
+  uses its `dev` stage, the dependencies only), so a new container answers within seconds of its
+  start and an update leaves the page down only for that.
 - **Releases** are git tags `vX.Y.Z` (any other tag, such as `v0.2.0-beta`, is ignored); commits on `main`
-  reach no instance. To release: `git tag v0.2.0 && git push origin v0.2.0`; the text behind "What is
-  new" is the release page of the git server. The running version is `git describe`, written to
-  `update/version` by the scripts; no file has a version to edit. A tag runs as root on every
-  instance that updates to it: protect `v*` on the git server.
-- **Updates**: `./upgrade.sh` checks out the newest release (never one older than what runs; while there are
-  no tags at all it pulls the branch), builds the images, dumps the database to `update/database-*.sql` (the last
-  three), runs the migrations, and only then replaces the containers, starts Caddy again and waits
-  for the backend: a failed build or migration leaves the old version running. There is no automatic way back
-  after that: check out the old tag, restore the dump, `docker compose up -d --build`.
+  reach no instance. To release: `git tag v0.2.0 && git push origin v0.2.0`, nothing by hand on
+  GitHub. `.github/workflows/release.yml` builds `ghcr.io/h3dok/shellpair-backend` and `-frontend`
+  for amd64 and arm64 and, once both are there, makes the GitHub release (the text behind "What is
+  new", edit it there) with `shellpair.tar.gz`: `docker-compose.yml` with the version in place of
+  `latest`, `Caddyfile`, `.env.example`, the two scripts and `VERSION`. That is all an instance has: no
+  sources, no git. A new file it needs goes into the archive in the workflow. No file in the
+  repository has a version to edit. The packages must be public. A tag runs as root on every
+  instance that updates to it: protect `v*` on GitHub.
+- **An own build** in place of the published images: `build: ./backend` (for `migrate`, `wg` and
+  `backend`) and `build: ./frontend` in a checkout's `docker-compose.override.yml`, then
+  `docker compose up -d --build`.
+- **Updates**: `./upgrade.sh` downloads the archive of the newest release into `update/new` (and stops if
+  what runs is newer), pulls its images, moves its files over the current ones, dumps the database to
+  `update/database-*.sql` (the last three), runs the migrations, and only then replaces the
+  containers, starts Caddy again and waits for the backend: a failed download or migration leaves
+  the old version running. The running version is in `update/version`. There is no automatic way back
+  after that: unpack the archive of the old release, restore the dump, `docker compose up -d`.
+- **Instances installed with git** (up to v0.1.1): their own `upgrade.sh` checks out the newest tag once more
+  and starts it from the `latest` images; from then on they update from the archive like the
+  others, and the rest of the checkout is unused.
 - **The Update button** (`config/updates.py`, `workspace/update-button.tsx`): `GET /api/update/` asks
-  the repository (`SHELLPAIR_REPO_URL`) for its tags at most every 3 hours, over git's own HTTP protocol,
-  so any git server works; a failed check is silent. `POST` leaves an empty `update/request/now`; systemd on the host
+  where `releases/latest` of the repository (`SHELLPAIR_REPO_URL`) leads at most every 3 hours; a
+  failed check is silent. `POST` leaves an empty `update/request/now`; systemd on the host
   (`shellpair-update.path`, written by `install.sh`) sees it and runs `upgrade.sh --requested` as
   the user who ran `install.sh`, with its output in `update/log` and `running` / `done` / `failed` in
   `update/status`. The backend has no Docker socket, and its containers mount `update/` read-only
   except `request/`, whose content the script never reads: keep it so, the script may be root.
   Without systemd (no `update/button`) the app only shows the message. An instance installed before this needs
-  `./upgrade.sh` and then `./install.sh` once. The repository has to be readable without a login, by the backend
-  and by the host's git; when it moves, change the default of `SHELLPAIR_REPO_URL`, and `git remote set-url
-  origin` on every instance.
+  `./upgrade.sh` and then `./install.sh` once. The repository has to be public. When it moves, change the default of
+  `SHELLPAIR_REPO_URL`, the address and the image label in `upgrade.sh`, the image names in
+  `docker-compose.yml` and the workflow.
 - **HTTPS** is Caddy (`Caddyfile`): 443 for `https://$SHELLPAIR_HOST`, port 80 redirects. `/ws/*` goes to
   the backend (port 8000), everything else to Next (3000); both are published nowhere else, only
   Caddy and the WireGuard range are. Caddy's automatic HTTPS picks the certificate: Let's Encrypt

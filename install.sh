@@ -3,7 +3,7 @@
 #   1. no .env yet: asks where ShellPair is opened and who may open it, and writes .env
 #      (from .env.example); with .env there it asks nothing
 #   2. the secrets in .env generated (kept once made)
-#   3. everything built and started
+#   3. the images downloaded and everything started
 #   4. the "Update" button of the app connected to ./upgrade.sh (systemd; needs root or sudo)
 #   5. the user created, if there is none yet (asks for a name and a password)
 # Run it with sudo if this user is not in the docker group. Updates later: ./upgrade.sh
@@ -37,12 +37,6 @@ if [ ! -f .env ]; then
   if [ ! -t 0 ]; then
     echo "No .env: run ./install.sh in a terminal, or copy .env.example to .env and fill it." >&2
     exit 1
-  fi
-  # A fresh clone is at the last commit: install the last release instead, if there is one.
-  release=$(git tag -l 'v*' 2>/dev/null | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
-  if [ -n "$release" ] && [ "$(git branch --show-current)" = main ]; then
-    git checkout --quiet "$release"
-    echo "Installing ShellPair $release."
   fi
   echo "Where will ShellPair be opened? The domain or IP address you type in the browser:"
   echo "  shellpair.example.com  a domain pointing here: a real certificate (ports 80, 443 open)"
@@ -111,8 +105,9 @@ fi
 mkdir -p update/request
 [ -w update ] && [ -w update/request ] || as_root chown "$(id -un)" update update/request
 rm -f update/button
-docker compose up -d --build --remove-orphans
-git describe --tags --match 'v*' --always >update/version 2>/dev/null || true
+docker compose up -d --remove-orphans
+# From the release archive; a git checkout has none.
+if [ -f VERSION ]; then cp VERSION update/version; fi
 
 # The "Update" button: systemd runs upgrade.sh, as the user who runs this script, when the
 # backend leaves update/request/now.
@@ -125,9 +120,6 @@ Description=Update ShellPair
 Type=oneshot
 User=$(id -un)
 WorkingDirectory=$PWD
-# git refuses a folder of another user (root here, the folder yours) unless it is named.
-Environment=GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory "GIT_CONFIG_VALUE_0=$PWD"
-Environment=GIT_TERMINAL_PROMPT=0
 ExecStart=/bin/sh ./upgrade.sh --requested
 EOF
     as_root tee /etc/systemd/system/shellpair-update.path >/dev/null <<EOF &&

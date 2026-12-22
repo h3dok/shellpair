@@ -54,16 +54,16 @@ It finds the file and copies it from host to host, without passing it through yo
 
 ## Quick start
 
-You need a Linux machine with Docker (with the compose plugin) and git.
+You need a Linux machine with Docker (with the compose plugin).
 
 ```bash
-git clone https://github.com/h3dok/shellpair.git
-cd shellpair
+mkdir shellpair && cd shellpair
+curl -fsSL https://github.com/h3dok/shellpair/releases/latest/download/shellpair.tar.gz | tar xz
 ./install.sh
 ```
 
-The script asks for the address, who may open it and your time zone, then builds everything and
-creates your user. Open the address in the browser, and add a model in **Settings → Models** if you
+The script asks for the address, who may open it and your time zone, then downloads the
+images, starts everything and creates your user. Open the address in the browser, and add a model in **Settings → Models** if you
 want the agent.
 
 Firewall, certificates, updates and backups: [`docs/install.md`](docs/install.md).

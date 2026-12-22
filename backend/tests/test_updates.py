@@ -6,15 +6,17 @@ import pytest
 
 from config import updates
 
-REFS = (
-    b"001e# service=git-upload-pack\n0000"
-    b"00f0" + b"a" * 40 + b" HEAD\0multi_ack symref=HEAD:refs/heads/main\n"
-    b"003e" + b"a" * 40 + b" refs/heads/v9.9.9\n"
-    b"003e" + b"b" * 40 + b" refs/tags/v0.9.0\n"
-    b"003e" + b"c" * 40 + b" refs/tags/v0.10.0\n"
-    b"003e" + b"d" * 40 + b" refs/tags/v0.10.0^{}\n"
-    b"003e" + b"e" * 40 + b" refs/tags/v0.11.0-beta.1\n0000"
-)
+REPO = "https://git.example.com/x/ShellPair"
+
+
+def released(path: str):
+    """httpx.head for a repository whose `releases/latest` redirects to `path`."""
+
+    def head(url, **kwargs):
+        assert url.endswith("/x/ShellPair/releases/latest")
+        return httpx.Response(200, request=httpx.Request("HEAD", REPO + path))
+
+    return head
 
 
 @pytest.fixture
@@ -28,10 +30,7 @@ def folder(tmp_path, settings, monkeypatch):
     monkeypatch.setattr(updates, "_latest", None)
     monkeypatch.setattr(updates, "_next_check", 0.0)
 
-    def get(url, **kwargs):
-        return httpx.Response(200, content=REFS, request=httpx.Request("GET", url))
-
-    monkeypatch.setattr(updates.httpx, "get", get)
+    monkeypatch.setattr(updates.httpx, "head", released("/releases/tag/v0.10.0"))
     return tmp_path
 
 
@@ -55,6 +54,12 @@ def test_nothing_to_offer(admin_client, folder, version):
     assert not (folder / "request" / "now").exists()
 
 
+@pytest.mark.parametrize("path", ["/releases", "/releases/tag/v0.11.0-beta.1"])
+def test_no_release_yet(admin_client, folder, monkeypatch, path):
+    monkeypatch.setattr(updates.httpx, "head", released(path))
+    assert admin_client.get("/api/update/").json()["available"] == ""
+
+
 def test_a_failed_check_is_quiet_and_not_repeated_at_once(admin_client, folder, monkeypatch):
     calls = []
 
@@ -62,7 +67,7 @@ def test_a_failed_check_is_quiet_and_not_repeated_at_once(admin_client, folder, 
         calls.append(url)
         raise httpx.ConnectError("no route")
 
-    monkeypatch.setattr(updates.httpx, "get", fail)
+    monkeypatch.setattr(updates.httpx, "head", fail)
     assert admin_client.get("/api/update/").json()["available"] == ""
     admin_client.get("/api/update/")
     assert len(calls) == 1
@@ -105,9 +110,9 @@ def test_an_update_that_ends_during_the_answer_is_not_over_yet(admin_client, fol
     def finish(url, **kwargs):
         (folder / "version").write_text("v0.10.0\n")
         (folder / "status").write_text("done\n")
-        return httpx.Response(200, content=REFS, request=httpx.Request("GET", url))
+        return released("/releases/tag/v0.10.0")(url)
 
-    monkeypatch.setattr(updates.httpx, "get", finish)
+    monkeypatch.setattr(updates.httpx, "head", finish)
     body = admin_client.get("/api/update/").json()
     assert (body["version"], body["state"]) == ("v0.9.0", "running")
     body = admin_client.get("/api/update/").json()

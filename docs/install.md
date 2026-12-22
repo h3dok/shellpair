@@ -5,15 +5,15 @@ The short version is in the [README](../README.md#quick-start). How the deployme
 
 ## What you need
 
-- A Linux machine with Docker (with the compose plugin) and git. The Update button needs systemd.
+- A Linux machine (amd64 or arm64) with Docker (with the compose plugin) and curl. The Update button needs systemd.
 - A domain, or just an IP address, to open ShellPair at.
 - Free ports: 80 and 443 (the interface) and 51820-51829/udp (WireGuard).
 
 ## Install
 
 ```bash
-git clone https://github.com/h3dok/shellpair.git
-cd shellpair
+mkdir shellpair && cd shellpair
+curl -fsSL https://github.com/h3dok/shellpair/releases/latest/download/shellpair.tar.gz | tar xz
 ./install.sh
 ```
 
@@ -27,8 +27,7 @@ Run it with `sudo` if your user is not in the `docker` group. It asks three thin
   change).
 - **Time zone**.
 
-Then it generates the secrets, builds and starts everything (the first build takes a few minutes)
-and asks for the name and password of your user. `SHELLPAIR_CREDENTIALS_KEY` in `.env` encrypts the
+Then it generates the secrets, downloads the images, starts everything and asks for the name and password of your user. `SHELLPAIR_CREDENTIALS_KEY` in `.env` encrypts the
 stored logins, SSH keys and API keys: keep a copy of it with your backups.
 
 To change an answer later, edit `.env` and run `./install.sh` again.
@@ -82,8 +81,9 @@ Or, on the server:
 ./upgrade.sh
 ```
 
-Both install the newest release, after a dump of the database into `update/`. It usually takes 2–5
-minutes; open terminals are closed when ShellPair restarts.
+Both install the newest release, after a dump of the database into `update/`. The files of
+ShellPair itself (`docker-compose.yml`, `Caddyfile`, the scripts) are replaced: your own changes to
+the compose file go into `docker-compose.override.yml`. Open terminals are closed when ShellPair restarts.
 
 ## Backup
 
