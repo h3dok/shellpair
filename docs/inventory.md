@@ -7,7 +7,9 @@ Details moved out of `AGENTS.md` (read when working in this area).
   group, SSH key and MCP server names are unique in the installation.
 - Model: `Group` (switcher in the sidebar) → `Node` folders (adjacency list: `parent` + `position`,
   arbitrary depth) → `Host` (`node` null = group root). Moves go through `apps/inventory/tree.py`
-  (`POST /api/inventory/tree/move/`, cycle-safe); `GET /api/inventory/groups/<id>/tree/` returns the
+  (`POST /api/inventory/tree/move/`, cycle-safe). With `group_id` a host or a folder (with everything
+  inside) goes to another group, "Move to group" in the row's menu (to the root of that group; there while there is more
+  than one group). Host names are unique in a group, so a move that brings a taken one is refused. `GET /api/inventory/groups/<id>/tree/` returns the
   nested tree.
 - Logins: `Credential` belongs to a user only (no name, no group: shown as `username · hint`) so any of
   their hosts can reuse it; it is a user name plus either a password (`auth_type=password`, encrypted) or one of
@@ -39,7 +41,7 @@ Details moved out of `AGENTS.md` (read when working in this area).
   mark is a status bar (a short vertical line: green online, grey offline
   with the name dimmed, faint while not known), with "last seen …" in the row's tooltip.
   Tests: `tests/test_probe.py`.
-- A host's "⋯" menu: Open console, Edit host, Clone host (the create dialog filled in from the host:
+- A host's "⋯" menu: Open console, Edit host, Move to group, Clone host (the create dialog filled in from the host:
   same folder, login and jump host, the same name (to be changed:
   it is unique in a group), no host key; the notes start empty, they
   are about the original machine), Reset key, Delete.

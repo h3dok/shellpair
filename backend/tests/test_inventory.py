@@ -129,6 +129,46 @@ def test_move_rejects_other_group_and_bad_before(api, demo):
 
 
 @pytest.mark.django_db
+def test_move_host_to_another_group(api, demo):
+    other = Group.objects.create(name="Other")
+    Host.objects.create(group=other, name="first", hostname="h")
+    web = demo["web"]
+    assert move(api, type="host", id=web.pk, group_id=other.pk).status_code == 204
+    web.refresh_from_db()
+    assert (web.group_id, web.node_id, web.position) == (other.pk, None, 1)
+    assert move(api, type="host", id=web.pk, group_id=0).status_code == 400
+
+
+@pytest.mark.django_db
+def test_move_folder_to_another_group_takes_everything_inside(api, demo):
+    other = Group.objects.create(name="Other")
+    sub = Node.objects.create(group=demo["group"], parent=demo["folder"], name="Web")
+    deep = Host.objects.create(group=demo["group"], node=sub, name="deep", hostname="h")
+    assert move(api, type="node", id=demo["folder"].pk, group_id=other.pk).status_code == 204
+    tree = api.get(f"/api/inventory/groups/{other.pk}/tree/").json()
+    [prod] = tree["nodes"]
+    assert [h["name"] for h in prod["hosts"]] == ["web-01"]
+    assert [h["id"] for h in prod["children"][0]["hosts"]] == [deep.pk]
+    left = api.get(f"/api/inventory/groups/{demo['group'].pk}/tree/").json()
+    assert left["nodes"] == [] and [h["name"] for h in left["hosts"]] == ["misc"]
+
+
+@pytest.mark.django_db
+def test_move_to_another_group_refuses_taken_names(api, demo):
+    other = Group.objects.create(name="Other")
+    taken = Host.objects.create(group=other, name="web-01", hostname="h")
+    for kind, obj in (("host", demo["web"]), ("node", demo["folder"])):
+        r = move(api, type=kind, id=obj.pk, group_id=other.pk)
+        assert r.status_code == 400 and "web-01" in r.json()["detail"]
+    taken.delete()
+    # A folder of the same name: refused too, and nothing inside has moved.
+    Node.objects.create(group=other, name="Prod")
+    assert move(api, type="node", id=demo["folder"].pk, group_id=other.pk).status_code == 400
+    demo["web"].refresh_from_db()
+    assert demo["web"].group_id == demo["group"].pk
+
+
+@pytest.mark.django_db
 def test_node_api_create_rename_and_delete_counts(api, demo):
     g = demo["group"]
     r = api.post("/api/inventory/nodes/", {"group": g.pk, "parent": demo["folder"].pk, "name": "Sub"},

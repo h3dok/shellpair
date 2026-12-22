@@ -9,6 +9,7 @@ import {
 import {
   ChevronRight,
   Copy,
+  FolderInput,
   FolderPlus,
   ListChevronsDownUp,
   ListChevronsUpDown,
@@ -25,6 +26,7 @@ import {
   ConfirmDialog,
   FolderDialog,
   HostDialog,
+  MoveToGroupDialog,
 } from "@/components/inventory/dialogs";
 import { HostPlusIcon, WebIcon } from "@/components/inventory/host-icons";
 import { Button } from "@/components/ui/button";
@@ -43,6 +45,7 @@ import {
   type Move,
   folderIds,
   inventoryApi,
+  useGroups,
   useGroupTree,
   useHostStatus,
   useMoveItem,
@@ -172,6 +175,7 @@ function DropIndicator({ zone }: { zone: Zone | null }) {
 type DialogState =
   | { kind: "folder"; parentId?: number | null; folder?: { id: number; name: string } }
   | { kind: "host"; hostId?: number; cloneId?: number; nodeId?: number | null }
+  | { kind: "move"; item: { type: Kind; id: number; name: string } }
   | {
       kind: "confirm";
       title: string;
@@ -386,6 +390,9 @@ export function HostTree({ groupId, switcher }: { groupId: number; switcher: Rea
           onClose={close}
         />
       )}
+      {dialog?.kind === "move" && (
+        <MoveToGroupDialog {...dialog.item} groupId={groupId} onClose={close} />
+      )}
       {dialog?.kind === "confirm" && (
         <ConfirmDialog
           title={dialog.title}
@@ -516,6 +523,7 @@ function FolderRow({
           >
             <Pencil /> Rename
           </DropdownMenuItem>
+          <MoveToGroupItem item={{ type: "node", id: node.id, name: node.name }} open={open} />
           <DropdownMenuItem
             variant="destructive"
             onClick={() =>
@@ -616,6 +624,23 @@ function RowMenu({ label, children }: { label: string; children: React.ReactNode
         {children}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** "Move to group" of a row's menu; not there while there is only one group. */
+function MoveToGroupItem({
+  item,
+  open,
+}: {
+  item: { type: Kind; id: number; name: string };
+  open: Open;
+}) {
+  const groups = useGroups().data ?? [];
+  if (groups.length < 2) return null;
+  return (
+    <DropdownMenuItem onClick={() => open({ kind: "move", item })}>
+      <FolderInput /> Move to group
+    </DropdownMenuItem>
   );
 }
 
@@ -724,6 +749,7 @@ function HostRow({
         <DropdownMenuItem onClick={() => open({ kind: "host", cloneId: host.id })}>
           <Copy /> Clone host
         </DropdownMenuItem>
+        <MoveToGroupItem item={{ type: "host", id: host.id, name: host.name }} open={open} />
         <DropdownMenuItem
           onClick={() =>
             open({

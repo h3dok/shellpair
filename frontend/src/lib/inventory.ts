@@ -347,6 +347,12 @@ export function useMoveItem(groupId: number | null) {
 }
 
 export const inventoryApi = {
+  /** To the root of another group, a folder with everything inside. */
+  moveToGroup: (type: Move["type"], id: number, groupId: number) =>
+    api<void>("/inventory/tree/move/", {
+      method: "POST",
+      body: JSON.stringify({ type, id, group_id: groupId }),
+    }),
   save: (resource: string, data: { id?: number; [field: string]: unknown }) =>
     api<{ id: number }>(data.id ? `/inventory/${resource}/${data.id}/` : `/inventory/${resource}/`, {
       method: data.id ? "PATCH" : "POST",

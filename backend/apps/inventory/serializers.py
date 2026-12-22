@@ -238,7 +238,7 @@ class HostSerializer(serializers.ModelSerializer):
         refuse_stale(self.instance, attrs, "notes")
         group = attrs.get("group", getattr(self.instance, "group", None))
         if self.instance is not None and group.id != self.instance.group_id:
-            raise serializers.ValidationError({"group": "A host cannot change group."})
+            raise serializers.ValidationError({"group": "Use the move endpoint to change the group."})
         node = attrs.get("node", getattr(self.instance, "node", None))
         if node and node.group_id != group.id:
             raise serializers.ValidationError({"node": "Folder belongs to another group."})
@@ -285,3 +285,5 @@ class MoveSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     parent_id = serializers.IntegerField(allow_null=True, required=False, default=None)
     before_id = serializers.IntegerField(allow_null=True, required=False, default=None)
+    # Another group to move it to; null = its own.
+    group_id = serializers.IntegerField(allow_null=True, required=False, default=None)

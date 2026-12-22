@@ -41,6 +41,7 @@ import {
   useAllHosts,
   useCredentials,
   useGroup,
+  useGroups,
   useHost,
   useInventoryMutation,
   useSshKeys,
@@ -214,6 +215,63 @@ function GroupForm({
         />
       </Field>
       <FormError message={errors._} />
+    </FormDialog>
+  );
+}
+
+/** Moves a folder (with everything inside) or a host to the root of another group. */
+export function MoveToGroupDialog({
+  type,
+  id,
+  name,
+  groupId,
+  onClose,
+}: {
+  type: "node" | "host";
+  id: number;
+  name: string;
+  /** The group it is in now. */
+  groupId: number;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const groups = (useGroups().data ?? []).filter((g) => g.id !== groupId);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const target = chosen ?? String(groups[0]?.id ?? "");
+  const move = useInventoryMutation((to: number) => inventoryApi.moveToGroup(type, id, to));
+  const items = groups.map((g) => ({ value: String(g.id), label: g.name }));
+
+  return (
+    <FormDialog
+      title={`Move ${name} to another group`}
+      description={type === "node" ? "The folder moves with everything inside." : undefined}
+      onClose={onClose}
+      pending={move.isPending}
+      submitLabel="Move"
+      onSubmit={() =>
+        move.mutate(Number(target), {
+          onSuccess: () => {
+            void qc.invalidateQueries({ queryKey: ["host-status"] });
+            onClose();
+          },
+        })
+      }
+    >
+      <Field id="move-group" label="Group">
+        <Select items={items} value={target} onValueChange={(v) => setChosen(v as string)}>
+          <SelectTrigger id="move-group" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            {items.map((i) => (
+              <SelectItem key={i.value} value={i.value}>
+                {i.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+      <FormError message={fieldErrors(move.error)._} />
     </FormDialog>
   );
 }
@@ -524,7 +582,7 @@ function HostForm({
   onClose: () => void;
 }) {
   const qc = useQueryClient();
-  // A host never changes group; its folder is the one it was added to (move it by dragging in the tree).
+  // The form changes neither the group nor the folder: dragging in the tree and "Move to group" do.
   const base = host ?? template;
   const groupId = base?.group ?? defaults?.groupId ?? 0;
   const nodeId = base ? base.node : (defaults?.nodeId ?? null);

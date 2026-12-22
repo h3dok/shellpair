@@ -157,13 +157,14 @@ async def test_connection(request: HttpRequest, pk: int) -> JsonResponse:
 
 @api_view(["POST"])
 def move_item(request: Request) -> Response:
-    """Drag-and-drop: relocate a folder or host and reorder its new siblings."""
+    """Relocate a folder or host (also to another group) and reorder its new siblings."""
     data = MoveSerializer(data=request.data)
     data.is_valid(raise_exception=True)
     try:
         tree.move(
             data.validated_data["type"], data.validated_data["id"],
             data.validated_data["parent_id"], data.validated_data["before_id"],
+            data.validated_data["group_id"],
         )
     except tree.MoveError as e:
         raise ValidationError({"detail": str(e)}) from e
