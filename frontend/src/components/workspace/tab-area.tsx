@@ -76,7 +76,7 @@ export function TabArea() {
           role="tablist"
           aria-label="Open tabs"
           // No scrollbar: the strip moves by itself (see `useEdgeScroll`).
-          className="flex min-w-0 flex-1 items-center gap-1 px-(--tile-gap) scrollbar-none overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 flex-1 items-center px-(--tile-gap) scrollbar-none overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {tabs.map((tab) => (
             <TabHeader
